@@ -1284,6 +1284,7 @@
 
 </style>
 
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath fill='white' d='M26 12h12a2 2 0 0 1 2 2v12h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H40v12a2 2 0 0 1-2 2H26a2 2 0 0 1-2-2V42H12a2 2 0 0 1-2-2V28a2 2 0 0 1 2-2h12V14a2 2 0 0 1 2-2z'/%3E%3C/svg%3E">
 </head>
 <body>
   <header>
@@ -4609,5 +4610,14 @@
 })();
 </script>
 
+<style>
+  /* Header logo: white medical cross on a blue tile (replaces the teal grid icon) */
+  header .brand:before{
+    content:"" !important;
+    width:36px !important;height:36px !important;border-radius:10px !important;flex:0 0 36px !important;margin-right:12px !important;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M9.2 3.5h5.6a.7.7 0 0 1 .7.7v5h5a.7.7 0 0 1 .7.7v5.6a.7.7 0 0 1-.7.7h-5v5a.7.7 0 0 1-.7.7H9.2a.7.7 0 0 1-.7-.7v-5h-5a.7.7 0 0 1-.7-.7V9.9a.7.7 0 0 1 .7-.7h5v-5a.7.7 0 0 1 .7-.7z'/%3E%3C/svg%3E") center/22px 22px no-repeat,linear-gradient(135deg,#2563eb,#1d4ed8) !important;
+    box-shadow:0 4px 12px rgba(37,99,235,.35),inset 0 0 0 1px rgba(255,255,255,.18) !important;
+  }
+</style>
 </body>
 </html>
