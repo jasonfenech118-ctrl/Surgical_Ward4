@@ -4619,5 +4619,503 @@
     box-shadow:0 4px 12px rgba(37,99,235,.35),inset 0 0 0 1px rgba(255,255,255,.18) !important;
   }
 </style>
+<style id="sw4-usability-layout">
+/* =====================================================================
+   SW4 usability layout — sizes, spacing and scrolling ONLY.
+   No colours are set here, so every profile theme (e.g. Svetlana's
+   violet/pink theme) keeps exactly its own colours.
+   ===================================================================== */
+
+/* ---- Page chrome: tighter, clearer ---- */
+html body #appScreen{padding-top:10px!important}
+html body #appScreen > .card:first-child{padding:12px 18px!important;margin-bottom:12px!important}
+html body .tabs{gap:6px 22px!important;flex-wrap:wrap!important}
+html body .tab{font-size:14px!important;min-height:36px!important}
+html body #content > .card{margin-bottom:12px!important}
+
+/* ---- Monthly Roster: compact top area so the calendar gets the screen ---- */
+html body .roster-hero{padding:12px 18px!important}
+html body .roster-hero > .actions{align-items:center!important;gap:12px!important}
+html body .roster-hero h2{font-size:11px!important;margin:0!important;text-transform:uppercase;letter-spacing:.06em}
+html body .roster-hero h1{font-size:22px!important;margin:0 10px 0 0!important;display:inline-block!important;vertical-align:middle}
+html body .roster-hero .roster-month-focus{display:inline-block!important;vertical-align:middle;font-size:18px!important;padding:4px 12px!important;margin:0!important}
+html body .roster-hero .roster-nav{align-items:flex-end!important;gap:8px!important}
+html body .roster-hero .roster-nav button{min-height:38px!important}
+html body .legend-compact{padding:8px 10px!important;gap:6px 14px!important}
+html body #content > .card:has(> .legend-compact){padding:8px 12px!important}
+
+/* ---- Monthly Roster table: every day fits, dates always visible ---- */
+html body .roster-table-card{width:auto!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;padding:6px!important}
+html body .roster-table-wrap{
+  width:100%!important;max-width:100%!important;
+  overflow:auto!important;                       /* scroll inside the calendar */
+  max-height:calc(100vh - 24px)!important;       /* calendar fills the screen at most */
+  overscroll-behavior:contain;
+}
+html body .roster-table{width:100%!important;min-width:0!important;table-layout:fixed!important}
+/* staff column */
+html body .roster-table th:first-child,
+html body .roster-table td:first-child{width:clamp(130px,12vw,190px)!important;min-width:0!important;max-width:none!important}
+/* all day columns share the remaining width equally — public holidays included */
+html body .roster-table th:not(:first-child),
+html body .roster-table td:not(:first-child),
+html body .roster-table th.holiday-col,
+html body.sw4-svetlana-theme .roster-table th.holiday-col,
+html body .roster-table td.holiday-col{width:auto!important;min-width:0!important;max-width:none!important;padding-left:1px!important;padding-right:1px!important}
+/* dates row stays at the top while scrolling down */
+html body .roster-table thead th{position:sticky!important;top:0!important;z-index:6!important}
+html body .roster-table thead th:first-child{left:0!important;z-index:8!important}
+/* staff names stay on the left while scrolling sideways (small screens) */
+html body .roster-table tbody td:first-child{position:sticky!important;left:0!important;z-index:4!important}
+/* compact header cells */
+html body .roster-table th:not(:first-child){height:auto!important;padding-top:4px!important;padding-bottom:4px!important}
+html body .roster-table .day-head{min-height:0!important;gap:2px!important}
+html body .roster-table .holiday-label{font-size:7px!important;line-height:1.05!important;padding:1px!important;white-space:normal!important;word-break:break-word!important;overflow:hidden!important;max-height:3.3em!important}
+/* compact staff cell: name on one line, role + pattern on the next */
+html body .roster-table td:first-child{padding:4px 8px!important}
+html body .roster-table td:first-child .staff-name-line{font-size:12.5px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;display:block!important}
+html body .roster-table td:first-child .staff-role-line,
+html body .roster-table td:first-child .staff-shift-line{display:inline!important;font-size:10px!important;margin:0 6px 0 0!important}
+/* compact day cells; shift badges shrink with the column */
+html body .roster-table td:not(:first-child){padding-top:3px!important;padding-bottom:3px!important;height:auto!important;min-height:0!important}
+html body .roster-table .shift-cell{width:min(28px,92%)!important;min-width:0!important;height:26px!important;font-size:10.5px!important}
+/* reading aid: outline the day column under the mouse */
+html body .roster-table .sw4-col-hover{box-shadow:inset 0 0 0 2px rgba(100,116,139,.55)!important}
+
+@media (max-width:1100px){
+  html body .roster-table{min-width:980px!important}
+  html body .roster-table .shift-cell{height:22px!important;font-size:9.5px!important}
+}
+@media print{
+  html body .roster-table-wrap{max-height:none!important;overflow:visible!important}
+  html body .roster-table thead th,html body .roster-table tbody td:first-child{position:static!important}
+}
+</style>
+<script>
+/* Reading aid for the Monthly Roster: highlight the day column under the mouse. Visual only. */
+(function(){
+  let lastIdx=-1;
+  function clear(){document.querySelectorAll('.roster-table .sw4-col-hover').forEach(el=>el.classList.remove('sw4-col-hover'));lastIdx=-1;}
+  document.addEventListener('mouseover',function(e){
+    const cell=e.target.closest&&e.target.closest('.roster-table td, .roster-table th');
+    if(!cell){if(lastIdx!==-1)clear();return;}
+    const idx=cell.cellIndex;
+    if(idx===lastIdx)return;
+    clear();
+    if(idx<1)return;
+    lastIdx=idx;
+    const th=cell.closest('table').querySelector('thead tr')?.children[idx];
+    if(th)th.classList.add('sw4-col-hover');
+  });
+})();
+</script>
+<!-- SW4 helper: "Scalpy", a friendly scalpel guide. Hover help, page tips and problem explanations. -->
+<style id="sw4-helper-style">
+#sw4Helper{position:fixed;right:18px;bottom:12px;z-index:9000;font-family:inherit;pointer-events:none}
+#sw4Helper *{box-sizing:border-box}
+#sw4Helper .sw4h-mascot{pointer-events:auto;display:block;width:66px;height:112px;border:0;padding:0;margin:0;background:none;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(15,23,42,.28));animation:sw4hBob 3.2s ease-in-out infinite;transform-origin:50% 100%}
+#sw4Helper .sw4h-mascot:focus-visible{outline:3px solid #2563eb;outline-offset:4px;border-radius:12px}
+#sw4Helper .sw4h-mascot svg{width:100%;height:100%;overflow:visible;display:block}
+#sw4Helper .sw4h-eye{transform-box:fill-box;transform-origin:center;transition:transform .08s}
+#sw4Helper.sw4h-blink .sw4h-eye{transform:scaleY(.08)}
+#sw4Helper .sw4h-brow{transform-box:fill-box;transform-origin:center;transition:transform .25s}
+#sw4Helper.sw4h-talking .sw4h-brow{transform:translateY(-4px)}
+#sw4Helper.sw4h-worried .sw4h-brow-l{transform:translateY(-2px) rotate(14deg)}
+#sw4Helper.sw4h-worried .sw4h-brow-r{transform:translateY(-2px) rotate(-14deg)}
+#sw4Helper.sw4h-hop .sw4h-mascot{animation:sw4hHop .6s ease-out 2}
+@keyframes sw4hBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(-2deg)}}
+@keyframes sw4hHop{0%,100%{transform:translateY(0)}35%{transform:translateY(-16px) rotate(-6deg)}70%{transform:translateY(0) rotate(4deg)}}
+#sw4Helper .sw4h-bubble{pointer-events:auto;position:absolute;right:78px;bottom:46px;width:max-content;max-width:min(330px,calc(100vw - 110px));background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-left:5px solid #2563eb;border-radius:14px;padding:12px 30px 12px 14px;box-shadow:0 14px 34px rgba(15,23,42,.22);font-size:14px;line-height:1.45;opacity:0;transform:translateY(6px) scale(.97);transform-origin:100% 100%;transition:opacity .16s,transform .16s;visibility:hidden}
+#sw4Helper .sw4h-bubble:after{content:"";position:absolute;right:-9px;bottom:22px;width:16px;height:16px;background:#fff;border-right:1px solid #cbd5e1;border-top:1px solid #cbd5e1;transform:rotate(45deg)}
+#sw4Helper.sw4h-open .sw4h-bubble{opacity:1;transform:none;visibility:visible}
+#sw4Helper .sw4h-bubble[data-kind="problem"]{border-left-color:#dc2626}
+#sw4Helper .sw4h-bubble[data-kind="done"]{border-left-color:#16a34a}
+#sw4Helper .sw4h-title{font-weight:800;font-size:13px;margin:0 0 4px;color:#0f172a}
+#sw4Helper .sw4h-bubble[data-kind="problem"] .sw4h-title{color:#b91c1c}
+#sw4Helper .sw4h-bubble[data-kind="done"] .sw4h-title{color:#15803d}
+#sw4Helper .sw4h-text p{margin:0 0 6px}
+#sw4Helper .sw4h-text p:last-child{margin-bottom:0}
+#sw4Helper .sw4h-text ul{margin:4px 0 0;padding-left:18px}
+#sw4Helper .sw4h-quote{display:block;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:6px 8px;margin:0 0 8px;font-size:12.5px;color:#7f1d1d;word-break:break-word}
+#sw4Helper .sw4h-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#sw4Helper .sw4h-actions:empty{display:none}
+#sw4Helper .sw4h-actions button{all:unset;cursor:pointer;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1}
+#sw4Helper .sw4h-actions button:hover{background:#e2e8f0}
+#sw4Helper .sw4h-actions button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+#sw4Helper .sw4h-x{all:unset;position:absolute;top:6px;right:8px;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;cursor:pointer;color:#64748b;font-size:16px}
+#sw4Helper .sw4h-x:hover{background:#f1f5f9;color:#0f172a}
+#sw4Helper .sw4h-mini{pointer-events:auto;display:none;width:40px;height:40px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:800;font-size:18px;cursor:pointer;box-shadow:0 6px 16px rgba(15,23,42,.2)}
+#sw4Helper.sw4h-hidden .sw4h-mascot,#sw4Helper.sw4h-hidden .sw4h-bubble{display:none}
+#sw4Helper.sw4h-hidden .sw4h-mini{display:block}
+.sw4h-target{outline:2px dashed rgba(37,99,235,.7)!important;outline-offset:2px!important}
+html body #sw4Helper button{all:unset!important;pointer-events:auto!important;box-sizing:border-box!important;cursor:pointer!important;font-family:inherit!important}
+html body #sw4Helper button.sw4h-mascot{display:block!important;width:80px!important;height:136px!important;filter:drop-shadow(0 6px 10px rgba(15,23,42,.28))!important;animation:sw4hBob 3.2s ease-in-out infinite!important;transform-origin:50% 100%!important}
+html body #sw4Helper.sw4h-hop button.sw4h-mascot{animation:sw4hHop .6s ease-out 2!important}
+html body #sw4Helper button.sw4h-mascot:focus-visible{outline:3px solid #2563eb!important;outline-offset:4px!important;border-radius:12px!important}
+html body #sw4Helper .sw4h-actions button{font-size:12px!important;font-weight:700!important;padding:5px 11px!important;border-radius:999px!important;background:#f1f5f9!important;color:#0f172a!important;border:1px solid #cbd5e1!important;line-height:1.3!important}
+html body #sw4Helper .sw4h-actions button:hover{background:#e2e8f0!important}
+html body #sw4Helper .sw4h-actions button:focus-visible{outline:2px solid #2563eb!important;outline-offset:2px!important}
+html body #sw4Helper button.sw4h-x{position:absolute!important;top:6px!important;right:8px!important;width:22px!important;height:22px!important;line-height:22px!important;text-align:center!important;border-radius:50%!important;color:#64748b!important;font-size:17px!important;background:transparent!important}
+html body #sw4Helper button.sw4h-x:hover{background:#f1f5f9!important;color:#0f172a!important}
+html body #sw4Helper button.sw4h-mini{display:none!important;width:42px!important;height:42px!important;border-radius:50%!important;border:1px solid #cbd5e1!important;background:#fff!important;color:#0f172a!important;font-weight:800!important;font-size:19px!important;text-align:center!important;line-height:40px!important;box-shadow:0 6px 16px rgba(15,23,42,.2)!important}
+html body #sw4Helper.sw4h-hidden button.sw4h-mini{display:block!important}
+html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
+#sw4Helper .sw4h-bubble{right:92px;bottom:56px}
+@media (max-width:700px){html body #sw4Helper button.sw4h-mascot{width:50px!important;height:85px!important}#sw4Helper .sw4h-bubble{right:58px;bottom:32px}}
+@media (prefers-reduced-motion:reduce){html body #sw4Helper button.sw4h-mascot,html body #sw4Helper.sw4h-hop button.sw4h-mascot{animation:none!important}#sw4Helper .sw4h-bubble{transition:none}}
+@media print{#sw4Helper{display:none!important}}
+</style>
+<script id="sw4-helper-script">
+(function(){
+  if (window.__sw4Helper) return; window.__sw4Helper = true;
+  var LS_HIDE = "sw4.helper.hidden", LS_HOVER = "sw4.helper.hover";
+  function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+  function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]; }); }
+  var NAME = "Scalpy";
+
+  var SVG = '<svg viewBox="0 0 100 170" aria-hidden="true">'+
+    '<defs>'+
+      '<linearGradient id="sw4hSteel" x1="0" x2="1"><stop offset="0" stop-color="#8b95a5"/><stop offset=".35" stop-color="#f1f5f9"/><stop offset=".6" stop-color="#cbd5e1"/><stop offset="1" stop-color="#6b7280"/></linearGradient>'+
+      '<linearGradient id="sw4hBlade" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset=".5" stop-color="#cbd5e1"/><stop offset="1" stop-color="#94a3b8"/></linearGradient>'+
+    '</defs>'+
+    '<path d="M42 74 L42 44 Q42 14 66 2 Q60 30 61 74 Z" fill="url(#sw4hBlade)" stroke="#64748b" stroke-width="1.5"/>'+
+    '<rect x="50" y="30" width="5" height="26" rx="2.5" fill="#94a3b8" stroke="#64748b" stroke-width="1"/>'+
+    '<rect x="39" y="70" width="25" height="98" rx="12" fill="url(#sw4hSteel)" stroke="#64748b" stroke-width="1.5"/>'+
+    '<g stroke="#64748b" stroke-width="2.2" stroke-linecap="round" opacity=".75">'+
+      '<line x1="45" y1="106" x2="58" y2="106"/><line x1="45" y1="112" x2="58" y2="112"/><line x1="45" y1="118" x2="58" y2="118"/><line x1="45" y1="124" x2="58" y2="124"/><line x1="45" y1="130" x2="58" y2="130"/><line x1="45" y1="136" x2="58" y2="136"/>'+
+    '</g>'+
+    '<path class="sw4h-brow sw4h-brow-l" d="M14 46 Q28 34 42 44" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round"/>'+
+    '<path class="sw4h-brow sw4h-brow-r" d="M56 50 Q70 40 84 52" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round"/>'+
+    '<g class="sw4h-eye"><circle cx="30" cy="66" r="16" fill="#fff" stroke="#94a3b8" stroke-width="2"/><g class="sw4h-pupil" data-cx="30" data-cy="66"><circle cx="30" cy="66" r="7.5" fill="#0b0f19"/><circle cx="27.5" cy="63.5" r="2.2" fill="#fff"/></g></g>'+
+    '<g class="sw4h-eye"><circle cx="68" cy="72" r="16" fill="#fff" stroke="#94a3b8" stroke-width="2"/><g class="sw4h-pupil" data-cx="68" data-cy="72"><circle cx="68" cy="72" r="7.5" fill="#0b0f19"/><circle cx="65.5" cy="69.5" r="2.2" fill="#fff"/></g></g>'+
+  '</svg>';
+
+  var root = document.createElement("div");
+  root.id = "sw4Helper";
+  root.innerHTML =
+    '<div class="sw4h-bubble" role="status" aria-live="polite"><button type="button" class="sw4h-x" aria-label="Close tip">×</button><div class="sw4h-title"></div><div class="sw4h-text"></div><div class="sw4h-actions"></div></div>'+
+    '<button type="button" class="sw4h-mascot" aria-label="'+NAME+', the help guide. Click for tips about this page." title="">'+SVG+'</button>'+
+    '<button type="button" class="sw4h-mini" aria-label="Show the '+NAME+' help guide" title="Show '+NAME+'">?</button>';
+  var bubble = root.querySelector(".sw4h-bubble"), titleEl = root.querySelector(".sw4h-title"), textEl = root.querySelector(".sw4h-text"), actionsEl = root.querySelector(".sw4h-actions"), mascot = root.querySelector(".sw4h-mascot");
+  var pupils = [].slice.call(root.querySelectorAll(".sw4h-pupil"));
+
+  function mount(){ if (!document.body.contains(root)) document.body.appendChild(root); }
+  if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
+
+  var hoverOn = lsGet(LS_HOVER) !== "off";
+  var NO_HOVER = !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
+  if (lsGet(LS_HIDE) === "1") root.classList.add("sw4h-hidden");
+
+  /* ---------- eyes ---------- */
+  var look = null, rafPending = false, lastMove = Date.now();
+  function aimAt(x, y){ look = {x:x, y:y}; if (!rafPending){ rafPending = true; requestAnimationFrame(updateEyes); } }
+  function updateEyes(){
+    rafPending = false;
+    if (!look || root.classList.contains("sw4h-hidden")) return;
+    var svg = mascot.querySelector("svg"); var r = svg.getBoundingClientRect(); if (!r.width) return;
+    var k = r.width / 100;
+    pupils.forEach(function(p){
+      var cx = +p.getAttribute("data-cx"), cy = +p.getAttribute("data-cy");
+      var sx = r.left + cx * k, sy = r.top + (cy * (r.height / 170));
+      var dx = look.x - sx, dy = look.y - sy, d = Math.sqrt(dx*dx + dy*dy) || 1;
+      var m = Math.min(7, d / 25);
+      p.setAttribute("transform", "translate(" + (dx / d * m).toFixed(2) + " " + (dy / d * m).toFixed(2) + ")");
+    });
+  }
+  document.addEventListener("mousemove", function(e){ lastMove = Date.now(); aimAt(e.clientX, e.clientY); }, {passive:true});
+  document.addEventListener("touchstart", function(e){ var t = e.touches && e.touches[0]; if (t) aimAt(t.clientX, t.clientY); }, {passive:true});
+  function lookAtEl(el){ if (!el || !el.getBoundingClientRect) return; var r = el.getBoundingClientRect(); aimAt(r.left + r.width / 2, r.top + r.height / 2); }
+  function blink(){ root.classList.add("sw4h-blink"); setTimeout(function(){ root.classList.remove("sw4h-blink"); }, 140); }
+  (function blinkLoop(){ setTimeout(function(){ blink(); if (Math.random() < .25) setTimeout(blink, 260); blinkLoop(); }, 2600 + Math.random() * 3800); })();
+  /* idle: look around a little when the mouse has not moved for a while */
+  setInterval(function(){
+    if (Date.now() - lastMove < 6000 || root.classList.contains("sw4h-open")) return;
+    aimAt(Math.random() * innerWidth, Math.random() * innerHeight * .7);
+  }, 3500);
+  function hop(){ root.classList.remove("sw4h-hop"); void root.offsetWidth; root.classList.add("sw4h-hop"); setTimeout(function(){ root.classList.remove("sw4h-hop"); }, 1300); }
+
+  /* ---------- bubble ---------- */
+  var hideTimer = null, current = null, pinnedUntil = 0, highlighted = null;
+  function setHighlight(el){ if (highlighted && highlighted !== el) highlighted.classList.remove("sw4h-target"); highlighted = el || null; if (el) el.classList.add("sw4h-target"); }
+  function say(opts){
+    if (root.classList.contains("sw4h-hidden") && !opts.force) return;
+    if (opts.force) root.classList.remove("sw4h-hidden");
+    clearTimeout(hideTimer);
+    current = opts;
+    bubble.setAttribute("data-kind", opts.kind || "tip");
+    titleEl.textContent = opts.title || "";
+    textEl.innerHTML = opts.html || ("<p>" + esc(opts.text || "") + "</p>");
+    actionsEl.innerHTML = "";
+    (opts.actions || []).forEach(function(a){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = a.label;
+      b.addEventListener("click", function(ev){ ev.stopPropagation(); a.run(); });
+      actionsEl.appendChild(b);
+    });
+    root.classList.add("sw4h-open");
+    root.classList.toggle("sw4h-talking", opts.kind !== "problem");
+    root.classList.toggle("sw4h-worried", opts.kind === "problem");
+    if (opts.pinMs) pinnedUntil = Date.now() + opts.pinMs;
+    if (opts.autoHideMs) hideTimer = setTimeout(close, opts.autoHideMs);
+  }
+  function close(){
+    clearTimeout(hideTimer);
+    root.classList.remove("sw4h-open", "sw4h-talking", "sw4h-worried");
+    current = null; pinnedUntil = 0; setHighlight(null);
+  }
+  root.querySelector(".sw4h-x").addEventListener("click", close);
+  bubble.addEventListener("mouseenter", function(){ clearTimeout(hideTimer); });
+  bubble.addEventListener("mouseleave", function(){ if (current && current.fromHover) hideTimer = setTimeout(close, 500); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && root.classList.contains("sw4h-open")) close(); });
+
+  function hideHelper(){ close(); root.classList.add("sw4h-hidden"); lsSet(LS_HIDE, "1"); }
+  root.querySelector(".sw4h-mini").addEventListener("click", function(){
+    root.classList.remove("sw4h-hidden"); lsSet(LS_HIDE, "0"); hop();
+    say({title:"Hi again!", text:NO_HOVER ? "I'm back. Tap me for tips about this page." : "I'm back. Hover over anything on the page and I'll explain it, or click me for tips about this page.", autoHideMs:6000});
+  });
+
+  /* ---------- knowledge ---------- */
+  function isManager(){ try { return typeof isRosterManager === "function" && isRosterManager(); } catch(e){ return false; } }
+  function isApprover(){ try { return typeof isLeaveApprover === "function" && isLeaveApprover(); } catch(e){ return false; } }
+  function loggedIn(){ var a = document.getElementById("appScreen"); return !!(a && a.offsetParent !== null); }
+  function activeTabKey(){
+    var t = document.querySelector("#tabs .tab.active"); if (!t) return "";
+    var m = String(t.getAttribute("onclick") || "").match(/renderTab\(['"]([^'"]+)/); return m ? m[1] : "";
+  }
+  var TAB_INFO = {
+    monthlyRoster:{name:"Monthly Roster", short:"The whole ward's roster for one month: one row per staff member, one column per day."},
+    dailyAttendance:{name:"Daily Attendance", short:"A simple day-by-day list of who is on duty, off, or on leave."},
+    leaveTil:{name:"Leave, TIL & OT", short:"Your leave, TIL and overtime requests and their status, plus any overtime invitations."},
+    changeDuty:{name:"Change of Duty", short:"Record a change of duty for a normal day, a public holiday or a Sunday."},
+    myRecords:{name:"My Record History", short:"Everything recorded for you in a month: leave, sick leave, TIL, overtime and more."},
+    myWardStaff:{name:"My Ward Staff", short:"Add, edit or remove staff on the ward list."},
+    kpiPlanning:{name:"KPI Planning", short:"Planning dashboard: monthly totals, days needing cover, overtime planning and pending actions."},
+    auditHistory:{name:"Audit History", short:"A log of every change, so you can see who changed what and when."},
+    myAccount:{name:"My Account", short:"Change your password."}
+  };
+  function tabInfo(key, label){ return TAB_INFO[key] || {name:label || key, short:"Opens the " + (label || key) + " page."}; }
+
+  function pageTips(){
+    if (!loggedIn()) return {title:"Signing in", html:"<ul><li>Type your <b>work email</b> and your <b>password</b>.</li><li>Press <b>Sign in</b>, or press Enter.</li><li>Check Caps Lock is off if the password is refused.</li><li>Forgot your password? Ask your charge nurse to reset it.</li></ul>"};
+    var key = activeTabKey(), mgr = isManager(), appr = isApprover(), L;
+    switch (key) {
+      case "monthlyRoster": L = [
+        "Each <b>row</b> is a staff member and each <b>column</b> is a day. The row of dates stays at the top while you scroll.",
+        "<b>Pink</b> columns are Sundays and public holidays. The <b>outlined</b> column is today.",
+        "Click a day in <b>your own row</b> to request leave, TIL or overtime." + (mgr ? " As a charge nurse you can click any cell to change it." : ""),
+        "Use <b>← Prev</b>, <b>Today</b> and <b>Next →</b> to change month, or pick a date and press <b>Jump</b>.",
+        "Not sure what a letter means? Hover over it, or look at the coloured key above the roster."]; break;
+      case "dailyAttendance": L = ["Pick a day to see who is on duty, off, resting or on leave.", "Use the month box to look at another month."]; break;
+      case "leaveTil": L = [
+        "To make a <b>new request</b>, go to <b>Monthly Roster</b> and click your own day.",
+        "Here you can see each request's status: <b>Pending</b>, <b>Approved</b> or <b>Rejected</b>.",
+        "Overtime invitations appear under <b>My overtime invites</b>: accept or reject them there."].concat(appr ? ["Requests waiting for you are under <b>Requests for approval</b>."] : []); break;
+      case "changeDuty": L = [
+        "Choose the <b>staff member</b> and the <b>date</b>, add a note if you need to, then press <b>Record</b>.",
+        "There is a separate box for normal days, public holidays and Sundays.",
+        "A change of duty needs approval before it shows on the roster."]; break;
+      case "myRecords": L = ["Use the buttons (Leave, Sick Leave, TIL In…) to show only one kind of record.", "Change the month and year boxes to look further back."]; break;
+      case "myWardStaff": L = ["<b>Add staff member</b>: fill in the name, email, start date, role and shift pattern.", "Use <b>Edit</b> to change someone's details, or <b>Delete</b> to remove someone who has left."]; break;
+      case "kpiPlanning": L = ["Switch view with the buttons at the top: monthly overview, totals, daily summary, overtime planning and pending actions.", "<b>Top days needing cover</b> shows the days with the fewest staff."]; break;
+      case "auditHistory": L = ["Choose the ward and month to see every change made, by whom and when."]; break;
+      case "myAccount": L = ["Type your new password in both boxes, exactly the same, then press <b>Update password</b>."]; break;
+      default: L = ["Hover over any button, tab or roster cell and I'll explain what it does."];
+    }
+    var info = tabInfo(key);
+    return {title:"Tips: " + info.name, html:"<ul><li>" + L.join("</li><li>") + "</li></ul>"};
+  }
+
+  var CODE_FALLBACK = {D:"Day shift",N:"Night shift",O:"Off",R:"Rest day",L:"Leave",VL:"Leave",AL:"Annual leave",SL:"Sick leave",ML:"Maternity leave",ST:"Study leave",TI:"TIL In (time in lieu earned)",TO:"TIL Out (time in lieu taken)",OT:"Overtime",COD:"Change of duty",P:"Pending: waiting for approval",M:"Morning shift",E:"Evening shift"};
+  function codeMeaning(cell){
+    var code = (cell.textContent || "").trim().toUpperCase();
+    var legend = document.querySelector(".sw4-clean-legend");
+    if (legend){
+      var cls = [].slice.call(cell.classList).filter(function(c){ return /^shift-/.test(c) && c !== "shift-cell"; })[0];
+      if (cls){
+        var hit = legend.querySelector(".shift-cell." + cls.replace(/[^a-zA-Z0-9_-]/g, ""));
+        var lbl = hit && hit.parentElement && hit.parentElement.querySelector(".muted");
+        if (lbl && lbl.textContent.trim()) return {code:code, name:CODE_FALLBACK[code] || lbl.textContent.trim()};
+      }
+    }
+    return {code:code, name:CODE_FALLBACK[code] || "Roster code"};
+  }
+  function dayHeaderFor(td){
+    var tr = td.parentElement, table = td.closest("table"); if (!tr || !table) return null;
+    var idx = [].indexOf.call(tr.children, td);
+    var head = table.querySelector("thead tr"); return head ? head.children[idx] : null;
+  }
+  function describeDayHead(th){
+    var spans = th.querySelectorAll(".day-head > span");
+    var wd = spans[0] ? spans[0].textContent.trim() : "", dn = spans[1] ? spans[1].textContent.trim() : "";
+    var hol = th.querySelector(".holiday-label");
+    return {label:(wd + " " + dn).trim(), holiday: hol ? (hol.getAttribute("title") || hol.textContent).trim() : "", sunday: th.classList.contains("sunday-col"), today: th.classList.contains("today-col") || /today/.test(th.className)};
+  }
+  function monthText(){ var el = document.querySelector(".roster-month-focus"); return el ? el.textContent.trim() : ""; }
+
+  var BUTTON_HELP = [
+    [/^jump$/i, "Jump to date", "Goes straight to the month of the date you picked in the box beside it."],
+    [/prev/i, "Previous month", "Shows the month before this one."],
+    [/^today$/i, "Today", "Brings you back to the current month."],
+    [/next/i, "Next month", "Shows the month after this one."],
+    [/^refresh( list)?$/i, "Refresh", "Loads the latest information again. Try this first if something looks out of date."],
+    [/sign out/i, "Sign out", "Logs you out. Always sign out on a shared ward computer."],
+    [/^sign in$/i, "Sign in", "Signs you in with the email and password you typed."],
+    [/^record$/i, "Record", "Saves this change of duty. It still needs approval before it shows on the roster."],
+    [/update password/i, "Update password", "Saves your new password. Both boxes must match."],
+    [/add staff member/i, "Add staff member", "Adds this person to the ward list using the details above."],
+    [/save changes/i, "Save changes", "Saves the changes you made to this staff member."],
+    [/^edit$/i, "Edit", "Opens this staff member's details so you can change them."],
+    [/^delete$/i, "Delete", "Removes this staff member from the ward list. You will be asked to confirm."],
+    [/^(cancel|close)$/i, "Close", "Closes this without saving."],
+    [/^accept$/i, "Accept", "Says yes to this overtime invitation."],
+    [/^(reject|decline)$/i, "Reject", "Says no to this request or invitation."],
+    [/^approve$/i, "Approve", "Approves this request. It will then show on the roster."],
+    [/^all$/i, "Show all", "Shows every kind of record."]
+  ];
+  var FIELD_HELP = {
+    loginEmail:["Email", "Your work email address, for example name.surname@gov.mt."],
+    loginPassword:["Password", "Your password. Check that Caps Lock is off."],
+    rosterJumpDate:["Pick a date", "Choose any date, then press Jump to open that month."],
+    newPassword:["New password", "Type the new password you want to use."],
+    confirmPassword:["Confirm password", "Type the same new password again, so we know there is no typo."]
+  };
+
+  function helpFor(el){
+    if (!el || el.closest && el.closest("#sw4Helper")) return null;
+    var t;
+    if ((t = el.closest("#tabs .tab"))){
+      var m = String(t.getAttribute("onclick") || "").match(/renderTab\(['"]([^'"]+)/), info = tabInfo(m && m[1], t.textContent.trim());
+      return {target:t, title:info.name, text:info.short};
+    }
+    if ((t = el.closest(".sw4-clean-legend > span"))){
+      var c = t.querySelector(".shift-cell"), mean = c ? codeMeaning(c) : null;
+      if (mean) return {target:t, title:"Key: " + mean.code, text:mean.code + " means " + mean.name + " on the roster."};
+    }
+    if ((t = el.closest(".roster-table td .shift-cell, .roster-table td"))){
+      var td = t.closest("td"); if (!td) return null;
+      var tr = td.parentElement;
+      if (td === tr.firstElementChild){
+        var nm = td.querySelector(".staff-name-line"), role = td.querySelector(".staff-role-line"), pat = td.querySelector(".staff-shift-line");
+        return {target:td, title:nm ? nm.textContent.trim() : "Staff member", text:(role ? role.textContent.trim() + ". " : "") + (pat && pat.textContent.trim() ? "Shift pattern " + pat.textContent.trim() + ": the letters are their repeating cycle of shifts." : "")};
+      }
+      var cell = td.querySelector(".shift-cell"); if (!cell) return null;
+      var meaning = codeMeaning(cell), th = dayHeaderFor(td), day = th ? describeDayHead(th) : null;
+      var who = tr.querySelector(".staff-name-line"), whoName = who ? who.textContent.trim() : "";
+      var readOnly = /read-only/i.test(cell.getAttribute("data-sw4h-title") || cell.getAttribute("title") || "");
+      var p1 = "<p><b>" + esc(meaning.code) + "</b> = " + esc(meaning.name) + (whoName ? " for <b>" + esc(whoName) + "</b>" : "") + (day ? " on <b>" + esc(day.label) + " " + esc(monthText().replace(/\s*\d{4}$/, "")) + "</b>" : "") + ".</p>";
+      var extra = day && day.holiday ? "<p>Public holiday: " + esc(day.holiday) + ".</p>" : (day && day.sunday ? "<p>This day is a Sunday.</p>" : "");
+      var p2 = readOnly ? "<p>You can only view this cell. To request leave, TIL or overtime, click a day in <b>your own</b> row.</p>" : "<p>Click it to " + (isManager() ? "change this shift or record leave." : "request leave, TIL or overtime for this day.") + "</p>";
+      return {target:cell, title:"Roster cell", html:p1 + extra + p2};
+    }
+    if ((t = el.closest(".roster-table thead th"))){
+      if (t === t.parentElement.firstElementChild) return {target:t, title:"Staff member", text:"Names are sorted by role. This column stays in place when you scroll sideways."};
+      var d = describeDayHead(t);
+      var parts = [d.label + (monthText() ? " " + monthText() : "") + "."];
+      if (d.holiday) parts.push("Public holiday: " + d.holiday + ".");
+      else if (d.sunday) parts.push("Sunday.");
+      parts.push("Move down this column to see who is working that day.");
+      return {target:t, title:"Date", text:parts.join(" ")};
+    }
+    if ((t = el.closest("input, select, textarea"))){
+      if (FIELD_HELP[t.id]) return {target:t, title:FIELD_HELP[t.id][0], text:FIELD_HELP[t.id][1]};
+      if (t.type === "month") return {target:t, title:"Month", text:"Choose which month to show."};
+      if (t.tagName === "SELECT"){
+        var lab = t.closest("div") && t.closest("div").querySelector("label");
+        return {target:t, title:lab ? lab.textContent.trim() : "Choose an option", text:"Click and pick one option from the list."};
+      }
+      return null;
+    }
+    if ((t = el.closest("button"))){
+      var txt = (t.textContent || "").replace(/\s+/g, " ").trim();
+      for (var i = 0; i < BUTTON_HELP.length; i++) if (BUTTON_HELP[i][0].test(txt)) return {target:t, title:BUTTON_HELP[i][1], text:BUTTON_HELP[i][2]};
+      if (t.closest("#content") && /leave|sick|til|overtime|study|maternity|change of duty/i.test(txt) && txt.length < 30) return {target:t, title:"Filter: " + txt, text:"Shows only " + txt + " records."};
+    }
+    return null;
+  }
+
+  /* ---------- hover help ---------- */
+  var hoverTimer = null, hoverEl = null, stashedTitle = null;
+  function restoreTitle(){ if (stashedTitle){ stashedTitle.el.setAttribute("title", stashedTitle.v); stashedTitle.el.removeAttribute("data-sw4h-title"); stashedTitle = null; } }
+  document.addEventListener("mouseover", function(e){
+    if (!hoverOn || root.classList.contains("sw4h-hidden")) return;
+    if (e.target.closest && e.target.closest("#sw4Helper")) { clearTimeout(hideTimer); return; }
+    var h = helpFor(e.target);
+    if (!h){ clearTimeout(hoverTimer); hoverEl = null; if (current && current.fromHover){ clearTimeout(hideTimer); hideTimer = setTimeout(close, 450); } return; }
+    if (h.target === hoverEl) return;
+    hoverEl = h.target; clearTimeout(hoverTimer);
+    restoreTitle();
+    var tEl = h.target.hasAttribute("title") ? h.target : (h.target.querySelector && h.target.querySelector("[title]"));
+    if (tEl && tEl.getAttribute("title")){ stashedTitle = {el:tEl, v:tEl.getAttribute("title")}; tEl.setAttribute("data-sw4h-title", stashedTitle.v); tEl.removeAttribute("title"); }
+    var wait = current && current.fromHover && root.classList.contains("sw4h-open") ? 220 : 650;
+    hoverTimer = setTimeout(function(){
+      if (Date.now() < pinnedUntil) return;
+      var fresh = helpFor(h.target) || h;
+      fresh.fromHover = true; fresh.kind = "tip";
+      say(fresh); setHighlight(h.target); lookAtEl(h.target);
+    }, wait);
+  }, true);
+  document.addEventListener("mouseout", function(e){
+    if (!e.relatedTarget || !document.documentElement.contains(e.relatedTarget)){ clearTimeout(hoverTimer); hoverEl = null; restoreTitle(); if (current && current.fromHover) hideTimer = setTimeout(close, 450); }
+  }, true);
+  document.addEventListener("click", function(e){ if (e.target.closest && !e.target.closest("#sw4Helper")){ clearTimeout(hoverTimer); restoreTitle(); if (current && current.fromHover) close(); } }, true);
+
+  function hoverToggleAction(){
+    return {label: hoverOn ? "Turn off hover tips" : "Turn on hover tips", run:function(){
+      hoverOn = !hoverOn; lsSet(LS_HOVER, hoverOn ? "on" : "off");
+      say({title: hoverOn ? "Hover tips are on" : "Hover tips are off", text: hoverOn ? "Rest your mouse on anything and I'll explain it." : "I'll stay quiet when you hover. Click me any time for tips, and I'll still warn you about problems.", autoHideMs:5000});
+    }};
+  }
+  mascot.addEventListener("click", function(){
+    blink(); hop();
+    if (root.classList.contains("sw4h-open") && current && current.fromMascot){ close(); return; }
+    var tips = pageTips();
+    say({title:tips.title, html:tips.html, fromMascot:true, actions:(NO_HOVER ? [] : [hoverToggleAction()]).concat([{label:"Hide " + NAME, run:hideHelper}, {label:"Got it", run:close}])});
+  });
+
+  /* ---------- problems and confirmations ---------- */
+  var ADVICE = [
+    [/enter email and password/i, "Type both your email and your password, then press Sign in."],
+    [/invalid login|invalid credentials|wrong password|email not confirmed/i, "The email or password was not accepted. Check the email is spelled correctly, that Caps Lock is off, and try again. If you have forgotten your password, ask your charge nurse to reset it."],
+    [/failed to fetch|network|timeout|timed out|offline|load failed/i, "The connection seems to have dropped. Check the computer is online, then press Refresh."],
+    [/jwt|session|expired|refresh token|not logged|not authenticated/i, "Your sign-in has expired. Sign out, sign in again, and repeat what you were doing."],
+    [/permission|not allowed|denied|row-level|rls|unauthori[sz]ed|forbidden|only svetlana|only charge|not authori[sz]ed/i, "Your account is not allowed to do this. Ask your charge nurse (or Svetlana) to do it for you."],
+    [/password.*(match|same)|match.*password/i, "The two password boxes are different. Type the same new password in both."],
+    [/password.*(short|least|characters|weak)/i, "That password is too short or too simple. Try a longer one with letters and numbers."],
+    [/already|duplicate|exists|overlap|conflict/i, "There is already an entry for this. Check My Record History or the roster before trying again."],
+    [/select|choose|required|missing|enter |please|invalid date|no date/i, "Something is missing. Fill in every box (staff member, date, type) and try again."]
+  ];
+  function adviceFor(msg){ for (var i = 0; i < ADVICE.length; i++) if (ADVICE[i][0].test(msg)) return ADVICE[i][1]; return "Press Refresh and try again. If it keeps happening, take a screenshot and send it to your charge nurse."; }
+  var lastProblem = "", lastProblemAt = 0;
+  function onProblem(node){
+    var msg = (node.textContent || "").trim(); if (!msg) return;
+    if (msg === lastProblem && Date.now() - lastProblemAt < 4000) return;
+    lastProblem = msg; lastProblemAt = Date.now();
+    say({kind:"problem", force:true, title:"Something went wrong", html:'<span class="sw4h-quote">' + esc(msg) + "</span><p>" + esc(adviceFor(msg)) + "</p>", pinMs:9000, actions:[{label:"OK", run:close}]});
+    hop(); lookAtEl(node); setHighlight(null);
+  }
+  function onDone(node){
+    var msg = (node.textContent || "").trim(); if (!msg || root.classList.contains("sw4h-hidden")) return;
+    say({kind:"done", title:"Done!", text:msg, autoHideMs:4500}); lookAtEl(node);
+  }
+  function scan(n){
+    if (!n || n.nodeType !== 1 || (n.closest && n.closest("#sw4Helper"))) return;
+    if (n.matches(".error")) onProblem(n); else { var e = n.querySelector(".error"); if (e) onProblem(e); }
+    if (n.matches(".success-msg")) onDone(n); else { var s = n.querySelector(".success-msg"); if (s) onDone(s); }
+  }
+  function startObserver(){
+    new MutationObserver(function(list){
+      list.forEach(function(m){ [].forEach.call(m.addedNodes, scan); });
+    }).observe(document.body, {childList:true, subtree:true});
+  }
+  if (document.body) startObserver(); else document.addEventListener("DOMContentLoaded", startObserver);
+  /* ---------- first-time hello ---------- */
+  setTimeout(function(){
+    if (lsGet("sw4.helper.greeted") === "1" || root.classList.contains("sw4h-hidden") || root.classList.contains("sw4h-open")) return;
+    lsSet("sw4.helper.greeted", "1"); hop();
+    if (NO_HOVER) say({title:"Hi, I'm " + NAME + "!", html:"<p>Tap me any time for tips about the page you're on. If something goes wrong, I'll tell you what to do.</p>", actions:[{label:"Got it", run:close}], autoHideMs:12000});
+    else say({title:"Hi, I'm " + NAME + "!", html:"<p>Rest your mouse on any button, tab or roster cell and I'll explain what it does. If something goes wrong, I'll tell you what to do.</p><p>Click me any time for tips about the page you're on.</p>", actions:[{label:"Got it", run:close}, hoverToggleAction()], autoHideMs:14000});
+  }, 1800);
+})();
+</script>
 </body>
 </html>
