@@ -4888,8 +4888,8 @@ html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
     leaveTil:{name:"Leave, TIL & OT", short:"Your leave, TIL and overtime requests and their status, plus any overtime invitations."},
     changeDuty:{name:"Change of Duty", short:"Record a change of duty for a normal day, a public holiday or a Sunday."},
     myRecords:{name:"My Record History", short:"Everything recorded for you in a month: leave, sick leave, TIL, overtime and more."},
-    myWardStaff:{name:"My Ward Staff", short:"Add, edit or remove staff on the ward list."},
-    kpiPlanning:{name:"KPI Planning", short:"Planning dashboard: monthly totals, days needing cover, overtime planning and pending actions."},
+    staffManagement:{name:"My Ward Staff", short:"Add, edit or remove staff on the ward list."},
+    auditVisuals:{name:"KPI Planning", short:"Planning dashboard: monthly totals, days needing cover, overtime planning and pending actions."},
     auditHistory:{name:"Audit History", short:"A log of every change, so you can see who changed what and when."},
     myAccount:{name:"My Account", short:"Change your password."}
   };
@@ -4915,8 +4915,8 @@ html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
         "There is a separate box for normal days, public holidays and Sundays.",
         "A change of duty needs approval before it shows on the roster."]; break;
       case "myRecords": L = ["Use the buttons (Leave, Sick Leave, TIL In…) to show only one kind of record.", "Change the month and year boxes to look further back."]; break;
-      case "myWardStaff": L = ["<b>Add staff member</b>: fill in the name, email, start date, role and shift pattern.", "Use <b>Edit</b> to change someone's details, or <b>Delete</b> to remove someone who has left."]; break;
-      case "kpiPlanning": L = ["Switch view with the buttons at the top: monthly overview, totals, daily summary, overtime planning and pending actions.", "<b>Top days needing cover</b> shows the days with the fewest staff."]; break;
+      case "staffManagement": L = ["<b>Add staff member</b>: fill in the name, email, start date, role and shift pattern.", "Use <b>Edit</b> to change someone's details, or <b>Delete</b> to remove someone who has left."]; break;
+      case "auditVisuals": L = ["Switch view with the buttons at the top: monthly overview, totals, daily summary, overtime planning and pending actions.", "<b>Top days needing cover</b> shows the days with the fewest staff."]; break;
       case "auditHistory": L = ["Choose the ward and month to see every change made, by whom and when."]; break;
       case "myAccount": L = ["Type your new password in both boxes, exactly the same, then press <b>Update password</b>."]; break;
       default: L = ["Hover over any button, tab or roster cell and I'll explain what it does."];
@@ -5037,7 +5037,7 @@ html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
   var hoverTimer = null, hoverEl = null, stashedTitle = null;
   function restoreTitle(){ if (stashedTitle){ stashedTitle.el.setAttribute("title", stashedTitle.v); stashedTitle.el.removeAttribute("data-sw4h-title"); stashedTitle = null; } }
   document.addEventListener("mouseover", function(e){
-    if (!hoverOn || root.classList.contains("sw4h-hidden")) return;
+    if (NO_HOVER || !hoverOn || root.classList.contains("sw4h-hidden")) return;
     if (e.target.closest && e.target.closest("#sw4Helper")) { clearTimeout(hideTimer); return; }
     var h = helpFor(e.target);
     if (!h){ clearTimeout(hoverTimer); hoverEl = null; if (current && current.fromHover){ clearTimeout(hideTimer); hideTimer = setTimeout(close, 450); } return; }
@@ -5115,6 +5115,125 @@ html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
     if (NO_HOVER) say({title:"Hi, I'm " + NAME + "!", html:"<p>Tap me any time for tips about the page you're on. If something goes wrong, I'll tell you what to do.</p>", actions:[{label:"Got it", run:close}], autoHideMs:12000});
     else say({title:"Hi, I'm " + NAME + "!", html:"<p>Rest your mouse on any button, tab or roster cell and I'll explain what it does. If something goes wrong, I'll tell you what to do.</p><p>Click me any time for tips about the page you're on.</p>", actions:[{label:"Got it", run:close}, hoverToggleAction()], autoHideMs:14000});
   }, 1800);
+})();
+</script>
+<!-- SW4 left navigation. It moves the app's own #tabs buttons into a sidebar, so which tabs a person sees is still decided by getTabs() (role rules unchanged). -->
+<style id="sw4-sidebar-style">
+:root{--sw4-nav-accent:#1f9aa0;--sw4-nav-w:236px}
+body.sw4-svetlana-theme{--sw4-nav-accent:#7c3aed}
+html.sw4-nav-collapsed{--sw4-nav-w:68px}
+#appScreen:not(.hidden){display:grid!important;grid-template-columns:var(--sw4-nav-w) minmax(0,1fr);column-gap:18px;align-items:start}
+#appScreen>*{grid-column:2;min-width:0}
+#appScreen>#sw4Nav{grid-column:1;grid-row:1 / span 50}
+#sw4Nav{position:sticky;top:72px;align-self:start;max-height:calc(100vh - 84px);overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 4px 14px rgba(15,23,42,.06);padding:10px 8px 8px;display:flex;flex-direction:column;gap:2px}
+#sw4Nav .sw4-nav-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 6px 8px;border-bottom:1px solid #eef2f7;margin-bottom:6px}
+#sw4Nav .sw4-nav-head span{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+html body #sw4Nav button.sw4-nav-collapse{all:unset!important;cursor:pointer!important;width:30px!important;height:30px!important;border-radius:8px!important;display:grid!important;place-items:center!important;color:#475569!important;background:#f1f5f9!important;border:1px solid #e2e8f0!important;font-size:16px!important;line-height:1!important;box-sizing:border-box!important}
+html body #sw4Nav button.sw4-nav-collapse:hover{background:#e2e8f0!important;color:#0f172a!important}
+html body #sw4Nav button.sw4-nav-collapse:focus-visible{outline:2px solid var(--sw4-nav-accent)!important}
+html body #sw4Nav #tabs{display:flex!important;flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important;gap:2px!important;margin:0!important;padding:0!important;border:0!important;background:none!important;overflow:visible!important;width:auto!important}
+html body #sw4Nav .sw4-nav-group{text-align:left!important;align-self:stretch!important;margin-top:8px;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;padding:10px 10px 4px}
+#sw4Nav .sw4-nav-group[data-g="roster"]{margin-top:0;padding-top:2px}
+html body #sw4Nav #tabs button.tab{display:flex!important;align-items:center!important;gap:10px!important;width:100%!important;min-height:40px!important;margin:0!important;padding:8px 10px!important;border:0!important;border-left:3px solid transparent!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;color:#334155!important;font-size:14px!important;font-weight:600!important;text-align:left!important;white-space:normal!important;line-height:1.25!important;justify-content:flex-start!important;transform:none!important}
+html body #sw4Nav #tabs button.tab:hover{background:#f1f5f9!important;color:#0f172a!important}
+html body #sw4Nav #tabs button.tab.active{background:color-mix(in srgb,var(--sw4-nav-accent) 12%,#fff)!important;color:#0f172a!important;border-left-color:var(--sw4-nav-accent)!important;font-weight:800!important}
+html body #sw4Nav #tabs button.tab:focus-visible{outline:2px solid var(--sw4-nav-accent)!important;outline-offset:1px!important}
+html body #sw4Nav #tabs button.tab:before{content:"";flex:0 0 20px;width:20px;height:20px;background:currentColor;opacity:.75;-webkit-mask:var(--sw4-ico) center/20px 20px no-repeat;mask:var(--sw4-ico) center/20px 20px no-repeat}
+html body #sw4Nav #tabs button.tab.active:before{opacity:1;background:var(--sw4-nav-accent)}
+#sw4Nav #tabs .nav-icon{display:none!important}
+#sw4Nav #tabs button.tab{--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="monthlyRoster"]{order:1;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M3 9h18M8 2v4M16 2v4M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="dailyAttendance"]{order:2;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2'/%3E%3Crect x='9' y='3' width='6' height='4' rx='1'/%3E%3Cpath d='m9 14 2 2 4-4'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="leaveTil"]{order:11;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 21v-8H7v8M7 3v5h8'/%3E%3Cpath d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="changeDuty"]{order:12;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 2l4 4-4 4'/%3E%3Cpath d='M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4'/%3E%3Cpath d='M21 13v2a3 3 0 0 1-3 3H3'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="staffManagement"]{order:21;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="auditVisuals"]{order:22;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18'/%3E%3Cpath d='M7 15l4-4 3 3 6-6'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="auditHistory"]{order:23;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5M12 7v5l3 2'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="myRecords"]{order:31;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6M8 13h8M8 17h5'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="myAccount"]{order:32;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21v-1a7 7 0 0 1 14 0v1'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab{order:41}
+#sw4Nav #tabs .sw4-nav-group[data-g="roster"]{order:0}
+#sw4Nav #tabs .sw4-nav-group[data-g="requests"]{order:10}
+#sw4Nav #tabs .sw4-nav-group[data-g="manage"]{order:20}
+#sw4Nav #tabs .sw4-nav-group[data-g="me"]{order:30}
+#sw4Nav #tabs .sw4-nav-group[data-g="more"]{order:40}
+/* collapsed: icons only */
+html.sw4-nav-collapsed #sw4Nav{padding:10px 6px 8px}
+html.sw4-nav-collapsed #sw4Nav .sw4-nav-head{justify-content:center;padding:2px 0 8px}
+html.sw4-nav-collapsed #sw4Nav .sw4-nav-head span{display:none}
+html.sw4-nav-collapsed #sw4Nav .sw4-nav-group{font-size:0;padding:6px 0 2px;margin:4px 8px 0;border-top:1px solid #eef2f7}
+html.sw4-nav-collapsed #sw4Nav .sw4-nav-group:first-child{border-top:0;margin-top:0}
+html.sw4-nav-collapsed body #sw4Nav #tabs button.tab{justify-content:center!important;padding:8px 0!important;font-size:0!important;gap:0!important}
+html.sw4-nav-collapsed body #sw4Nav #tabs button.tab>*{display:none!important}
+/* the old tab row in the top card is now empty; tidy it */
+#appScreen>.card:first-of-type .app-topbar{align-items:center}
+/* tablets and phones: the menu becomes a scrollable strip above the page */
+@media (max-width:900px){
+  #appScreen:not(.hidden){display:block!important}
+  #sw4Nav{position:static;max-height:none;overflow:visible;flex-direction:row;align-items:center;padding:6px;border-radius:14px;margin-bottom:12px}
+  #sw4Nav .sw4-nav-head{display:none}
+  html body #sw4Nav #tabs{flex-direction:row!important;overflow-x:auto!important;scrollbar-width:none;gap:4px!important;width:100%!important}
+  html body #sw4Nav #tabs::-webkit-scrollbar{display:none}
+  #sw4Nav .sw4-nav-group{display:none}
+  html body #sw4Nav #tabs button.tab,html.sw4-nav-collapsed body #sw4Nav #tabs button.tab{width:auto!important;flex:0 0 auto!important;white-space:nowrap!important;border-left:0!important;border-bottom:3px solid transparent!important;border-radius:10px 10px 4px 4px!important;font-size:13px!important;padding:8px 12px!important;gap:8px!important;justify-content:flex-start!important;min-height:44px!important}
+  html.sw4-nav-collapsed body #sw4Nav #tabs button.tab>*{display:inline!important}
+  html body #sw4Nav #tabs button.tab.active{border-bottom-color:var(--sw4-nav-accent)!important}
+}
+@media print{#sw4Nav{display:none!important}#appScreen:not(.hidden){display:block!important}}
+</style>
+<script id="sw4-sidebar-script">
+(function(){
+  if (window.__sw4Sidebar) return; window.__sw4Sidebar = true;
+  var LS = "sw4.nav.collapsed";
+  try { if (localStorage.getItem(LS) === "1") document.documentElement.classList.add("sw4-nav-collapsed"); } catch(e){}
+  var GROUPS = {monthlyRoster:"roster", dailyAttendance:"roster", leaveTil:"requests", changeDuty:"requests", staffManagement:"manage", auditVisuals:"manage", auditHistory:"manage", myRecords:"me", myAccount:"me"};
+  var LABELS = {roster:"Roster", requests:"Requests", manage:"Ward management", me:"My account", more:"More"};
+  var obs = null;
+  function keyOf(btn){ var m = String(btn.getAttribute("onclick") || "").match(/renderTab\(['"]([^'"]+)/); return m ? m[1] : ""; }
+  /* Adds a group heading for each group that has at least one visible tab. The tabs themselves are not touched. */
+  function decorate(){
+    var tabs = document.getElementById("tabs"); if (!tabs) return;
+    if (obs) obs.disconnect();
+    [].slice.call(tabs.querySelectorAll(":scope > .sw4-nav-group")).forEach(function(g){ g.remove(); });
+    var seen = {};
+    [].slice.call(tabs.querySelectorAll(":scope > button.tab")).forEach(function(b){
+      var k = keyOf(b); var g = GROUPS[k] || "more"; seen[g] = true;
+      var label = (b.textContent || "").trim(); if (label){ b.setAttribute("aria-label", label); if (document.documentElement.classList.contains("sw4-nav-collapsed")) b.setAttribute("title", label); else b.removeAttribute("title"); }
+      if (b.classList.contains("active")) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    Object.keys(seen).forEach(function(g){
+      var h = document.createElement("div"); h.className = "sw4-nav-group"; h.setAttribute("data-g", g); h.setAttribute("aria-hidden", "true"); h.textContent = LABELS[g];
+      tabs.insertBefore(h, tabs.firstChild);
+    });
+    if (obs) obs.observe(tabs, {childList:true});
+  }
+  function build(){
+    var app = document.getElementById("appScreen"), tabs = document.getElementById("tabs");
+    if (!app || !tabs || document.getElementById("sw4Nav")) return !!document.getElementById("sw4Nav");
+    var nav = document.createElement("nav");
+    nav.id = "sw4Nav"; nav.setAttribute("aria-label", "Main menu");
+    nav.innerHTML = '<div class="sw4-nav-head"><span>Menu</span><button type="button" class="sw4-nav-collapse"></button></div>';
+    app.insertBefore(nav, app.firstChild);
+    nav.appendChild(tabs);
+    var btn = nav.querySelector(".sw4-nav-collapse");
+    function syncBtn(){ var c = document.documentElement.classList.contains("sw4-nav-collapsed"); btn.textContent = c ? "»" : "«"; btn.setAttribute("aria-label", c ? "Expand menu" : "Collapse menu to icons"); btn.setAttribute("title", c ? "Expand menu" : "Collapse menu"); }
+    btn.addEventListener("click", function(){
+      var c = document.documentElement.classList.toggle("sw4-nav-collapsed");
+      try { localStorage.setItem(LS, c ? "1" : "0"); } catch(e){}
+      syncBtn(); decorate();
+    });
+    syncBtn();
+    obs = new MutationObserver(function(){ decorate(); });
+    decorate();
+    return true;
+  }
+  function start(){ if (!build()) { var tries = 0, t = setInterval(function(){ if (build() || ++tries > 40) clearInterval(t); }, 250); } }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  /* keep the active tab visible in the phone strip */
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("#sw4Nav #tabs button.tab");
+    if (b && window.matchMedia("(max-width:900px)").matches) setTimeout(function(){ var a = document.querySelector("#sw4Nav #tabs button.tab.active"); if (a && a.scrollIntoView) a.scrollIntoView({block:"nearest", inline:"center"}); }, 60);
+  });
 })();
 </script>
 </body>
