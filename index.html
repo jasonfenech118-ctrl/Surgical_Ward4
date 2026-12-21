@@ -4761,7 +4761,14 @@ html body #sw4Helper button.sw4h-mini{display:none!important;width:42px!importan
 html body #sw4Helper.sw4h-hidden button.sw4h-mini{display:block!important}
 html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
 #sw4Helper .sw4h-bubble{right:92px;bottom:56px}
-@media (max-width:700px){html body #sw4Helper button.sw4h-mascot{width:50px!important;height:85px!important}#sw4Helper .sw4h-bubble{right:58px;bottom:32px}}
+html body #sw4Helper button.sw4h-mascot{touch-action:none!important;cursor:grab!important;-webkit-user-select:none!important;user-select:none!important}
+html body #sw4Helper.sw4h-dragging button.sw4h-mascot{cursor:grabbing!important;animation:none!important;transform:scale(1.06) rotate(-4deg)!important;filter:drop-shadow(0 14px 18px rgba(15,23,42,.35))!important}
+#sw4Helper.sw4h-dragging .sw4h-bubble{display:none}
+#sw4Helper.sw4h-side-right .sw4h-bubble{right:auto;left:92px;transform-origin:0 100%}
+#sw4Helper.sw4h-side-right .sw4h-bubble:after{right:auto;left:-9px;border-right:0;border-top:0;border-left:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1}
+#sw4Helper.sw4h-side-below .sw4h-bubble{bottom:auto;top:56px}
+#sw4Helper.sw4h-side-below .sw4h-bubble:after{bottom:auto;top:22px}
+@media (max-width:700px){html body #sw4Helper button.sw4h-mascot{width:50px!important;height:85px!important}#sw4Helper .sw4h-bubble{right:58px;bottom:32px}#sw4Helper.sw4h-side-right .sw4h-bubble{left:58px}#sw4Helper.sw4h-side-below .sw4h-bubble{top:40px}}
 @media (prefers-reduced-motion:reduce){html body #sw4Helper button.sw4h-mascot,html body #sw4Helper.sw4h-hop button.sw4h-mascot{animation:none!important}#sw4Helper .sw4h-bubble{transition:none}}
 @media print{#sw4Helper{display:none!important}}
 </style>
@@ -4795,7 +4802,7 @@ html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
   root.id = "sw4Helper";
   root.innerHTML =
     '<div class="sw4h-bubble" role="status" aria-live="polite"><button type="button" class="sw4h-x" aria-label="Close tip">×</button><div class="sw4h-title"></div><div class="sw4h-text"></div><div class="sw4h-actions"></div></div>'+
-    '<button type="button" class="sw4h-mascot" aria-label="'+NAME+', the help guide. Click for tips about this page." title="">'+SVG+'</button>'+
+    '<button type="button" class="sw4h-mascot" aria-label="'+NAME+', the help guide. Click for tips about this page. Drag, or use the arrow keys, to move." title="">'+SVG+'</button>'+
     '<button type="button" class="sw4h-mini" aria-label="Show the '+NAME+' help guide" title="Show '+NAME+'">?</button>';
   var bubble = root.querySelector(".sw4h-bubble"), titleEl = root.querySelector(".sw4h-title"), textEl = root.querySelector(".sw4h-text"), actionsEl = root.querySelector(".sw4h-actions"), mascot = root.querySelector(".sw4h-mascot");
   var pupils = [].slice.call(root.querySelectorAll(".sw4h-pupil"));
@@ -4970,7 +4977,11 @@ html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
     [/^accept$/i, "Accept", "Says yes to this overtime invitation."],
     [/^(reject|decline)$/i, "Reject", "Says no to this request or invitation."],
     [/^approve$/i, "Approve", "Approves this request. It will then show on the roster."],
-    [/^all$/i, "Show all", "Shows every kind of record."]
+    [/^all$/i, "Show all", "Shows every kind of record."],
+    [/^A−$/, "Smaller text", "Makes everything on the page a bit smaller. Your choice is remembered on this computer."],
+    [/^A\+$/, "Bigger text", "Makes everything on the page bigger and easier to read. Your choice is remembered on this computer."],
+    [/^\d+%$/, "Text size", "The current text size. Click it to go back to normal (100%)."],
+    [/^[«»]$/, "Menu size", "Shrinks the menu to icons only, to give the page more room. Click again to show the names."]
   ];
   var FIELD_HELP = {
     loginEmail:["Email", "Your work email address, for example name.surname@gov.mt."],
@@ -5065,11 +5076,72 @@ html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
       say({title: hoverOn ? "Hover tips are on" : "Hover tips are off", text: hoverOn ? "Rest your mouse on anything and I'll explain it." : "I'll stay quiet when you hover. Click me any time for tips, and I'll still warn you about problems.", autoHideMs:5000});
     }};
   }
+  /* ---------- drag to move ---------- */
+  var LS_POS = "sw4.helper.pos", drag = null, justDragged = false;
+  function placeSides(){
+    var r = mascot.getBoundingClientRect(); if (!r.width) return;
+    root.classList.toggle("sw4h-side-right", r.left + r.width / 2 < innerWidth / 2);
+    root.classList.toggle("sw4h-side-below", r.top < 260);
+  }
+  function clampTo(x, y){
+    var w = root.offsetWidth || 80, h = root.offsetHeight || 136;
+    return {x: Math.max(4, Math.min(innerWidth - w - 4, x)), y: Math.max(4, Math.min(innerHeight - h - 4, y))};
+  }
+  function setPos(x, y, save){
+    var c = clampTo(x, y);
+    root.style.left = c.x + "px"; root.style.top = c.y + "px"; root.style.right = "auto"; root.style.bottom = "auto";
+    if (save) lsSet(LS_POS, JSON.stringify({fx: c.x / Math.max(1, innerWidth), fy: c.y / Math.max(1, innerHeight)}));
+    placeSides();
+  }
+  function resetPos(){
+    root.style.left = root.style.top = root.style.right = root.style.bottom = "";
+    try { localStorage.removeItem(LS_POS); } catch(e){}
+    placeSides();
+  }
+  function restorePos(){
+    var v = null; try { v = JSON.parse(lsGet(LS_POS) || "null"); } catch(e){}
+    if (v && isFinite(v.fx) && isFinite(v.fy)) setPos(v.fx * innerWidth, v.fy * innerHeight, false); else placeSides();
+  }
+  function isMoved(){ return !!root.style.left; }
+  mascot.addEventListener("pointerdown", function(e){
+    if (e.button !== undefined && e.button !== 0) return;
+    var r = root.getBoundingClientRect();
+    drag = {id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false};
+    try { mascot.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  mascot.addEventListener("pointermove", function(e){
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+    if (!drag.moved){ drag.moved = true; root.classList.add("sw4h-dragging"); close(); }
+    setPos(drag.ox + dx, drag.oy + dy, false);
+    e.preventDefault();
+  });
+  function endDrag(e){
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    if (drag.moved){
+      root.classList.remove("sw4h-dragging");
+      setPos(parseFloat(root.style.left), parseFloat(root.style.top), true);
+      justDragged = true; setTimeout(function(){ justDragged = false; }, 0);
+    }
+    drag = null;
+  }
+  mascot.addEventListener("pointerup", endDrag);
+  mascot.addEventListener("pointercancel", endDrag);
+  mascot.addEventListener("keydown", function(e){
+    var step = e.shiftKey ? 60 : 20, d = {ArrowLeft:[-step,0], ArrowRight:[step,0], ArrowUp:[0,-step], ArrowDown:[0,step]}[e.key];
+    if (!d) return; e.preventDefault();
+    var r = root.getBoundingClientRect(); setPos(r.left + d[0], r.top + d[1], true);
+  });
+  window.addEventListener("resize", function(){ if (isMoved()) restorePos(); else placeSides(); });
+  if (document.body) restorePos(); else document.addEventListener("DOMContentLoaded", restorePos);
+
   mascot.addEventListener("click", function(){
+    if (justDragged) return;
     blink(); hop();
     if (root.classList.contains("sw4h-open") && current && current.fromMascot){ close(); return; }
     var tips = pageTips();
-    say({title:tips.title, html:tips.html, fromMascot:true, actions:(NO_HOVER ? [] : [hoverToggleAction()]).concat([{label:"Hide " + NAME, run:hideHelper}, {label:"Got it", run:close}])});
+    say({title:tips.title, html:tips.html, fromMascot:true, actions:(NO_HOVER ? [] : [hoverToggleAction()]).concat(isMoved() ? [{label:"Back to corner", run:function(){ resetPos(); close(); }}] : []).concat([{label:"Hide " + NAME, run:hideHelper}, {label:"Got it", run:close}])});
   });
 
   /* ---------- problems and confirmations ---------- */
@@ -5112,8 +5184,8 @@ html body #sw4Helper.sw4h-hidden button.sw4h-mascot{display:none!important}
   setTimeout(function(){
     if (lsGet("sw4.helper.greeted") === "1" || root.classList.contains("sw4h-hidden") || root.classList.contains("sw4h-open")) return;
     lsSet("sw4.helper.greeted", "1"); hop();
-    if (NO_HOVER) say({title:"Hi, I'm " + NAME + "!", html:"<p>Tap me any time for tips about the page you're on. If something goes wrong, I'll tell you what to do.</p>", actions:[{label:"Got it", run:close}], autoHideMs:12000});
-    else say({title:"Hi, I'm " + NAME + "!", html:"<p>Rest your mouse on any button, tab or roster cell and I'll explain what it does. If something goes wrong, I'll tell you what to do.</p><p>Click me any time for tips about the page you're on.</p>", actions:[{label:"Got it", run:close}, hoverToggleAction()], autoHideMs:14000});
+    if (NO_HOVER) say({title:"Hi, I'm " + NAME + "!", html:"<p>Tap me any time for tips about the page you're on. If something goes wrong, I'll tell you what to do. You can drag me anywhere.</p>", actions:[{label:"Got it", run:close}], autoHideMs:12000});
+    else say({title:"Hi, I'm " + NAME + "!", html:"<p>Rest your mouse on any button, tab or roster cell and I'll explain what it does. If something goes wrong, I'll tell you what to do.</p><p>Click me any time for tips about the page you're on. You can drag me anywhere on the screen.</p>", actions:[{label:"Got it", run:close}, hoverToggleAction()], autoHideMs:14000});
   }, 1800);
 })();
 </script>
@@ -5234,6 +5306,77 @@ html.sw4-nav-collapsed body #sw4Nav #tabs button.tab>*{display:none!important}
     var b = e.target.closest && e.target.closest("#sw4Nav #tabs button.tab");
     if (b && window.matchMedia("(max-width:900px)").matches) setTimeout(function(){ var a = document.querySelector("#sw4Nav #tabs button.tab.active"); if (a && a.scrollIntoView) a.scrollIntoView({block:"nearest", inline:"center"}); }, 60);
   });
+})();
+</script>
+<!-- SW4 text size: A- / A+ control that scales the whole app (it sets sizes in px, so zoom is used). Saved per computer. -->
+<style id="sw4-textsize-style">
+html[data-sw4-text] body>header,html[data-sw4-text] body>main,html[data-sw4-text] body>[class*="backdrop"]>*,html[data-sw4-text] body>[class*="modal"]:not([class*="backdrop"]){zoom:var(--sw4-text,1)}
+html[data-sw4-text] .roster-table-wrap{max-height:calc((100vh - 24px) / var(--sw4-text,1))!important}
+html[data-sw4-text] #sw4Nav{max-height:calc((100vh - 84px) / var(--sw4-text,1))}
+html[data-sw4-text] #sw4Helper .sw4h-bubble{font-size:calc(14px * var(--sw4-text,1));max-width:min(calc(330px * var(--sw4-text,1)),calc(100vw - 110px))}
+/* when the text is made bigger than the screen can fit, let the roster scroll sideways (names stay pinned) instead of squashing */
+html[data-sw4-text] body .roster-table{min-width:1000px!important}
+html[data-sw4-text="90"] body .roster-table,html[data-sw4-text="110"] body .roster-table{min-width:900px!important}
+@media (max-width:1100px){html[data-sw4-text] body .roster-table{min-width:1000px!important}}
+#sw4TextSize{margin-top:10px;padding:10px 6px 2px;border-top:1px solid #eef2f7}
+#sw4TextSize .sw4-ts-label{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;padding:0 4px 6px;text-align:left}
+#sw4TextSize .sw4-ts-row{display:flex;gap:4px;align-items:stretch}
+html body #sw4TextSize button{all:unset!important;box-sizing:border-box!important;cursor:pointer!important;flex:1 1 0!important;min-height:34px!important;display:grid!important;place-items:center!important;border:1px solid #e2e8f0!important;border-radius:9px!important;background:#f8fafc!important;color:#0f172a!important;font-weight:800!important;font-family:inherit!important;line-height:1!important}
+html body #sw4TextSize button:hover{background:#eef2f7!important}
+html body #sw4TextSize button:focus-visible{outline:2px solid var(--sw4-nav-accent,#1f9aa0)!important;outline-offset:1px!important}
+html body #sw4TextSize button:disabled{opacity:.4!important;cursor:default!important}
+html body #sw4TextSize button.sw4-ts-dn{font-size:13px!important}
+html body #sw4TextSize button.sw4-ts-up{font-size:18px!important}
+html body #sw4TextSize button.sw4-ts-val{font-size:12px!important;font-weight:700!important;color:#475569!important;flex:1.2 1 0!important}
+html.sw4-nav-collapsed #sw4TextSize{padding:8px 0 0}
+html.sw4-nav-collapsed #sw4TextSize .sw4-ts-label{display:none}
+html.sw4-nav-collapsed #sw4TextSize .sw4-ts-row{flex-direction:column}
+html.sw4-nav-collapsed body #sw4TextSize button.sw4-ts-val{font-size:10px!important}
+@media (max-width:900px){
+  #sw4TextSize{margin:0 0 0 6px;padding:0 0 0 8px;border-top:0;border-left:1px solid #eef2f7;flex:0 0 auto}
+  #sw4TextSize .sw4-ts-label{display:none}
+  html body #sw4TextSize button{min-width:40px!important;min-height:40px!important}
+  html body #sw4TextSize button.sw4-ts-val{display:none!important}
+}
+@media print{#sw4TextSize{display:none!important}}
+</style>
+<script id="sw4-textsize-script">
+(function(){
+  if (window.__sw4TextSize) return; window.__sw4TextSize = true;
+  var LS = "sw4.textSize", STEPS = [90, 100, 110, 125, 140, 160];
+  function get(){ var v = 100; try { v = parseInt(localStorage.getItem(LS), 10) || 100; } catch(e){} return STEPS.indexOf(v) >= 0 ? v : 100; }
+  function apply(v){
+    var h = document.documentElement;
+    if (v === 100){ h.removeAttribute("data-sw4-text"); h.style.removeProperty("--sw4-text"); }
+    else { h.setAttribute("data-sw4-text", v); h.style.setProperty("--sw4-text", String(v / 100)); }
+    var box = document.getElementById("sw4TextSize");
+    if (box){
+      box.querySelector(".sw4-ts-val").textContent = v + "%";
+      box.querySelector(".sw4-ts-dn").disabled = v === STEPS[0];
+      box.querySelector(".sw4-ts-up").disabled = v === STEPS[STEPS.length - 1];
+    }
+  }
+  function set(v){ try { localStorage.setItem(LS, String(v)); } catch(e){} apply(v); }
+  function step(dir){ var i = STEPS.indexOf(get()); i = Math.max(0, Math.min(STEPS.length - 1, i + dir)); set(STEPS[i]); }
+  apply(get());
+  function build(){
+    var nav = document.getElementById("sw4Nav"); if (!nav) return false;
+    if (document.getElementById("sw4TextSize")) return true;
+    var box = document.createElement("div"); box.id = "sw4TextSize"; box.setAttribute("role", "group"); box.setAttribute("aria-label", "Text size");
+    box.innerHTML = '<div class="sw4-ts-label">Text size</div><div class="sw4-ts-row">'+
+      '<button type="button" class="sw4-ts-dn" aria-label="Make text smaller" title="Smaller text">A−</button>'+
+      '<button type="button" class="sw4-ts-val" aria-label="Reset text size to 100%" title="Back to normal size">100%</button>'+
+      '<button type="button" class="sw4-ts-up" aria-label="Make text bigger" title="Bigger text">A+</button></div>';
+    nav.appendChild(box);
+    box.querySelector(".sw4-ts-dn").addEventListener("click", function(){ step(-1); });
+    box.querySelector(".sw4-ts-up").addEventListener("click", function(){ step(1); });
+    box.querySelector(".sw4-ts-val").addEventListener("click", function(){ set(100); });
+    apply(get());
+    return true;
+  }
+  function start(){ if (!build()){ var n = 0, t = setInterval(function(){ if (build() || ++n > 60) clearInterval(t); }, 250); } }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  window.sw4TextSize = {bigger:function(){ step(1); }, smaller:function(){ step(-1); }, reset:function(){ set(100); }, value:get};
 })();
 </script>
 </body>
