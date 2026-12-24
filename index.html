@@ -1728,9 +1728,21 @@
     return name==="svetlana fenech" || email==="svetlana.fenech@gov.mt" || email==="jason.fenech@gov.mt" || !!appState.profile?.is_system_admin;
   }
 
-  isRosterManager = function(){ return sw4IsFullControl(); };
-  isLeaveApprover = function(){ return sw4IsFullControl(); };
-  sw4CanManageStaff = function(){ return sw4IsFullControl(); };
+  /* SW4 access: per-person permissions given or removed by Svetlana/Jason on the
+     "Access & Permissions" page (stored in Supabase table sw4_staff_access).
+     Owners always have everything; everyone else gets the defaults below unless changed. */
+  var SW4_ACCESS_DEFAULTS = {page_daily:true,page_leave:true,page_cod:true,page_records:true,page_ward_staff:false,page_kpi:false,page_audit:false,edit_roster:false,approve_requests:false,manage_staff:false,cod_for_others:false};
+  window.SW4_ACCESS = window.SW4_ACCESS || {email:null, grants:{}, loaded:false, error:null};
+  function sw4Can(permission){
+    if(sw4IsFullControl()) return true;
+    var g = (window.SW4_ACCESS && window.SW4_ACCESS.grants) || {};
+    if(Object.prototype.hasOwnProperty.call(g, permission)) return g[permission] === true;
+    return SW4_ACCESS_DEFAULTS[permission] === true;
+  }
+
+  isRosterManager = function(){ return sw4Can("edit_roster"); };
+  isLeaveApprover = function(){ return sw4Can("approve_requests"); };
+  sw4CanManageStaff = function(){ return sw4Can("manage_staff"); };
   sw4IsChargeOrManager = function(){ return appState.profile?.role === "charge_nurse" || sw4IsFullControl(); };
 
   function sw4RequestChoices(){
@@ -1951,7 +1963,7 @@
   function renderKpiStaffSummary(bundle){const map=new Map();for(const r of kpiMonthLeaveRows(bundle)){const name=cleanStaffName(r.staff_full_name||r.full_name||"Unknown");if(!map.has(name))map.set(name,{name,leave:0,sick:0,til:0,ot:0,pending:0,total:0});const row=map.get(name);const code=normaliseRosterCode(r.request_code);const st=String(r.status||"").toLowerCase();if(st==="pending")row.pending++;if(!["approved","pending"].includes(st))continue;if(["L","VL","ML","ST"].includes(code))row.leave++;if(code==="SL")row.sick++;if(["TI","TO"].includes(code))row.til++;if(code==="OT")row.ot++;row.total=row.leave+row.sick+row.til+row.ot+row.pending;}const rows=Array.from(map.values()).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));return `<div class="table-wrap"><table class="kpi-small-table kpi-summary-table"><thead><tr><th>Staff member</th><th>Leave</th><th>Sick</th><th>TIL</th><th>Overtime</th><th>Pending</th><th>Total</th></tr></thead><tbody>${rows.map(r=>`<tr><td><strong>${escapeHtml(r.name)}</strong></td><td>${r.leave}</td><td>${r.sick}</td><td>${r.til}</td><td>${r.ot}</td><td>${r.pending}</td><td class="kpi-total-strong">${r.total}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">No staff activity for this month yet.</td></tr>`}</tbody></table></div>`;}
   async function renderOvertimePlanning(){const date=appState.kpiPlanningDate||todayISO();const wardId=requireSelectedWard();const roster=await sb.rpc("get_my_ward_roster_between",{p_ward_id:wardId,p_start_date:date,p_end_date:date});if(roster.error)throw roster.error;const rows=(roster.data||[]).filter(r=>["O","R"].includes(normaliseRosterCode(r.live_shift_code||r.baseline_shift_code))).sort((a,b)=>roleSortOrder(a.role)-roleSortOrder(b.role)||cleanStaffName(a.full_name).localeCompare(cleanStaffName(b.full_name)));return `<div class="card"><div class="actions" style="justify-content:space-between;align-items:flex-end"><div><h3>Overtime planning</h3><p class="muted">Choose a date, view staff who are Off or Rest, and send a day or night overtime invite.</p></div><div><label>Date</label><input type="date" value="${date}" onchange="setKpiPlanningDate(this.value)"></div></div><div class="grid grid-4" style="margin-top:12px"><div><label>Shift</label><select id="otInviteShift"><option value="day" selected>Day (07:00)</option><option value="night">Night (19:00)</option></select></div><div><label>Hours</label><select id="otInviteHours">${sw4HourOptions(8,8)}</select></div><div><label>Note</label><input id="otInviteNote" placeholder="Optional note for nurse"></div><div><label>Start time</label><input id="otInviteStartDisplay" value="07:00" readonly></div></div><div class="table-wrap" style="margin-top:12px"><table class="kpi-small-table"><thead><tr><th>Available staff</th><th>Role</th><th>Current shift</th><th>Action</th></tr></thead><tbody>${rows.map(r=>`<tr><td><strong>${escapeHtml(cleanStaffName(r.full_name))}</strong></td><td>${escapeHtml(labelRole(r.role))}</td><td>${shiftBadge(r.live_shift_code||r.baseline_shift_code)}</td><td><button type="button" class="small success" onclick="sendSw4OvertimeInvite('${escapeHtml(r.staff_id)}','${escapeHtml(date)}')">Send overtime invite</button></td></tr>`).join("")||`<tr><td colspan="4" class="muted">No staff currently marked Off or Rest on this date.</td></tr>`}</tbody></table></div></div>`;}
   async function sendSw4OvertimeInvite(staffId,date){clearMessage();const shiftType=document.getElementById("otInviteShift")?.value||"day";const start=shiftType==="night"?"19:00":"07:00";const hours=Number(document.getElementById("otInviteHours")?.value||8);const note=document.getElementById("otInviteNote")?.value?.trim()||null;const{error}=await sb.rpc("create_sw4_overtime_invite",{p_staff_id:staffId,p_invite_date:date,p_start_time:start,p_hours:hours,p_manager_note:note});if(error){showError(error.message);return;}showSuccess("Overtime invite sent.");await renderAuditVisuals();}
-  renderAuditVisuals = async function(){if(!sw4IsFullControl()){document.getElementById("content").innerHTML=`<div class="card"><div class="info">KPI Planning is available only to Svetlana Fenech or the hidden system administrator.</div></div>`;return;}const view=appState.kpiPlanningView||"monthly";const bundle=await loadKpiPlanningBundle();const c=kpiCounts(bundle);let body="";if(view==="monthly")body=`<div class="stat-grid">${statCard(c.leave,"Leave")}${statCard(c.sick,"Sick Leave")}${statCard(c.til,"TIL In / Out")}${statCard(c.otRoster+c.otRequests,"Overtime")}</div><div class="grid grid-2"><div class="card"><h3>Top activity days this month</h3><p class="muted">Simple view of the busiest days for leave, sick leave, TIL, overtime and pending requests.</p>${renderTopDaysTable(bundle)}</div><div class="card"><h3>Action summary</h3><table class="kpi-small-table kpi-summary-table"><tbody><tr><td>Pending leave / TIL / overtime requests</td><td><strong>${c.pending}</strong></td></tr><tr><td>Pending overtime invites</td><td><strong>${c.invitesPending}</strong></td></tr><tr><td>Pending Change of Duty records</td><td><strong>${c.codPending}</strong></td></tr><tr><td>Maternity requests this month</td><td><strong>${c.maternity}</strong></td></tr><tr><td>Study requests this month</td><td><strong>${c.study}</strong></td></tr></tbody></table></div></div><div class="card"><h3>Monthly totals by category</h3>${renderKpiTypeSummary(bundle)}</div>`;else if(view==="totals")body=`<div class="grid grid-2"><div class="card"><h3>Monthly totals by category</h3><p class="muted">Approved and pending requests for the selected month.</p>${renderKpiTypeSummary(bundle)}</div><div class="card"><h3>Staff summary for the month</h3><p class="muted">Useful to see who has the highest leave, sick leave, TIL or overtime activity this month.</p>${renderKpiStaffSummary(bundle)}</div></div>`;else if(view==="daily")body=`<div class="card"><h3>Daily summary</h3><p class="muted">A simple day-by-day list for the selected month. This replaces the old “daily pressure” wording.</p>${renderDailySummaryTable(bundle)}</div>`;else if(view==="overtime")body=await renderOvertimePlanning();else body=`<div class="grid grid-2"><div class="card"><h3>Pending leave / TIL / overtime requests</h3>${kpiMonthLeaveRows(bundle).filter(r=>String(r.status||"").toLowerCase()==="pending").map(r=>`<div class="invite-card pending"><strong>${escapeHtml(cleanStaffName(r.staff_full_name||r.full_name||""))}</strong><br><span class="muted">${escapeHtml(formatDate(r.request_date))} · ${escapeHtml(requestSummaryText(r))}</span></div>`).join("")||`<div class="info">No pending leave/TIL/overtime requests.</div>`}</div><div class="card"><h3>Pending overtime invites</h3>${(bundle.invites||[]).filter(r=>String(r.status||"").toLowerCase()==="pending").map(r=>overtimeInviteCard(r,"manager")).join("")||`<div class="info">No pending overtime invites.</div>`}</div></div>`;document.getElementById("content").innerHTML=`<div class="card"><div class="actions" style="justify-content:space-between;align-items:flex-start"><div><h2>KPI Planning</h2><h1>Surgical Ward 4</h1><p class="muted">Planning dashboard for Svetlana: clearer monthly totals, daily summaries, overtime planning and pending actions.</p>${kpiNav(view)}</div><div class="kpi-filter-row"><div><label>Month</label><select onchange="setSelectedMonthPart(this.value)">${sw4MonthDropdownOptions(monthNumberFromIsoMonth(appState.selectedMonth))}</select></div><div><label>Year</label><select onchange="setSelectedYearPart(this.value)">${sw4YearDropdownOptions(yearNumberFromIsoMonth(appState.selectedMonth))}</select></div></div></div></div>${body}`;setTimeout(()=>{const shift=document.getElementById("otInviteShift"),display=document.getElementById("otInviteStartDisplay");if(shift&&display){const sync=()=>display.value=shift.value==="night"?"19:00":"07:00";shift.onchange=sync;sync();}},0);};
+  renderAuditVisuals = async function(){if(!sw4Can("page_kpi")){document.getElementById("content").innerHTML=`<div class="card"><div class="info">KPI Planning is available only to Svetlana Fenech or the hidden system administrator.</div></div>`;return;}const view=appState.kpiPlanningView||"monthly";const bundle=await loadKpiPlanningBundle();const c=kpiCounts(bundle);let body="";if(view==="monthly")body=`<div class="stat-grid">${statCard(c.leave,"Leave")}${statCard(c.sick,"Sick Leave")}${statCard(c.til,"TIL In / Out")}${statCard(c.otRoster+c.otRequests,"Overtime")}</div><div class="grid grid-2"><div class="card"><h3>Top activity days this month</h3><p class="muted">Simple view of the busiest days for leave, sick leave, TIL, overtime and pending requests.</p>${renderTopDaysTable(bundle)}</div><div class="card"><h3>Action summary</h3><table class="kpi-small-table kpi-summary-table"><tbody><tr><td>Pending leave / TIL / overtime requests</td><td><strong>${c.pending}</strong></td></tr><tr><td>Pending overtime invites</td><td><strong>${c.invitesPending}</strong></td></tr><tr><td>Pending Change of Duty records</td><td><strong>${c.codPending}</strong></td></tr><tr><td>Maternity requests this month</td><td><strong>${c.maternity}</strong></td></tr><tr><td>Study requests this month</td><td><strong>${c.study}</strong></td></tr></tbody></table></div></div><div class="card"><h3>Monthly totals by category</h3>${renderKpiTypeSummary(bundle)}</div>`;else if(view==="totals")body=`<div class="grid grid-2"><div class="card"><h3>Monthly totals by category</h3><p class="muted">Approved and pending requests for the selected month.</p>${renderKpiTypeSummary(bundle)}</div><div class="card"><h3>Staff summary for the month</h3><p class="muted">Useful to see who has the highest leave, sick leave, TIL or overtime activity this month.</p>${renderKpiStaffSummary(bundle)}</div></div>`;else if(view==="daily")body=`<div class="card"><h3>Daily summary</h3><p class="muted">A simple day-by-day list for the selected month. This replaces the old “daily pressure” wording.</p>${renderDailySummaryTable(bundle)}</div>`;else if(view==="overtime")body=await renderOvertimePlanning();else body=`<div class="grid grid-2"><div class="card"><h3>Pending leave / TIL / overtime requests</h3>${kpiMonthLeaveRows(bundle).filter(r=>String(r.status||"").toLowerCase()==="pending").map(r=>`<div class="invite-card pending"><strong>${escapeHtml(cleanStaffName(r.staff_full_name||r.full_name||""))}</strong><br><span class="muted">${escapeHtml(formatDate(r.request_date))} · ${escapeHtml(requestSummaryText(r))}</span></div>`).join("")||`<div class="info">No pending leave/TIL/overtime requests.</div>`}</div><div class="card"><h3>Pending overtime invites</h3>${(bundle.invites||[]).filter(r=>String(r.status||"").toLowerCase()==="pending").map(r=>overtimeInviteCard(r,"manager")).join("")||`<div class="info">No pending overtime invites.</div>`}</div></div>`;document.getElementById("content").innerHTML=`<div class="card"><div class="actions" style="justify-content:space-between;align-items:flex-start"><div><h2>KPI Planning</h2><h1>Surgical Ward 4</h1><p class="muted">Planning dashboard for Svetlana: clearer monthly totals, daily summaries, overtime planning and pending actions.</p>${kpiNav(view)}</div><div class="kpi-filter-row"><div><label>Month</label><select onchange="setSelectedMonthPart(this.value)">${sw4MonthDropdownOptions(monthNumberFromIsoMonth(appState.selectedMonth))}</select></div><div><label>Year</label><select onchange="setSelectedYearPart(this.value)">${sw4YearDropdownOptions(yearNumberFromIsoMonth(appState.selectedMonth))}</select></div></div></div></div>${body}`;setTimeout(()=>{const shift=document.getElementById("otInviteShift"),display=document.getElementById("otInviteStartDisplay");if(shift&&display){const sync=()=>display.value=shift.value==="night"?"19:00":"07:00";shift.onchange=sync;sync();}},0);};
 
   async function loadSw4StaffOptions(){if(appState.staffRows&&appState.staffRows.length)return appState.staffRows;const wardId=requireSelectedWard();const{data,error}=await sb.rpc("get_ward_staff_members",{p_ward_id:wardId});if(error)throw error;appState.staffRows=(data||[]).slice().sort((a,b)=>roleSortOrder(a.role)-roleSortOrder(b.role)||cleanStaffName(a.full_name).localeCompare(cleanStaffName(b.full_name)));return appState.staffRows;}
   function staffSelectHtml(id,rows){return `<select id="${id}"><option value="">— Select —</option>${rows.map(s=>`<option value="${escapeHtml(s.id||s.staff_id)}">${escapeHtml(cleanStaffName(s.full_name))} — ${escapeHtml(labelRole(s.role))}</option>`).join("")}</select>`;}
@@ -2602,13 +2614,13 @@
     };
 
     function v12StaffSelectControl(prefix,staffRows){
-      if(sw4IsFullControl())return `<div><label>Staff Member</label>${staffSelectHtml(`${prefix}Staff`,staffRows)}</div>`;
+      if(sw4Can("cod_for_others"))return `<div><label>Staff Member</label>${staffSelectHtml(`${prefix}Staff`,staffRows)}</div>`;
       return `<div><label>Staff Member</label><div class="sw4-self-staff-chip">${escapeHtml(v12CurrentName())}</div><input id="${prefix}Staff" type="hidden" value="${escapeHtml(v12ProfileId()||"")}"></div>`;
     }
 
     createCod=async function(type,prefix){
       clearMessage();
-      const staffId=sw4IsFullControl()?document.getElementById(`${prefix}Staff`)?.value:v12ProfileId();
+      const staffId=sw4Can("cod_for_others")?document.getElementById(`${prefix}Staff`)?.value:v12ProfileId();
       const off=document.getElementById(`${prefix}Off`)?.value;
       const worked=document.getElementById(`${prefix}Worked`)?.value;
       const notes=document.getElementById(`${prefix}Notes`)?.value?.trim()||null;
@@ -2628,8 +2640,8 @@
       const monthDates=monthDateOptions();
       const sundays=sundayOptionsForYear(year);
       const holidays=await holidayOptionsForYear(year);
-      const staffRows=sw4IsFullControl()?await loadSw4StaffOptions():[];
-      const rows=sw4IsFullControl()?await sw4RpcOrEmpty("list_sw4_change_of_duty",{p_start_date:`${year}-01-01`,p_end_date:`${year}-12-31`,p_status:null}):await sw4RpcOrEmpty("list_my_sw4_change_of_duty",{p_start_date:`${year}-01-01`,p_end_date:`${year}-12-31`,p_status:null});
+      const staffRows=sw4Can("cod_for_others")?await loadSw4StaffOptions():[];
+      const rows=sw4Can("cod_for_others")?await sw4RpcOrEmpty("list_sw4_change_of_duty",{p_start_date:`${year}-01-01`,p_end_date:`${year}-12-31`,p_status:null}):await sw4RpcOrEmpty("list_my_sw4_change_of_duty",{p_start_date:`${year}-01-01`,p_end_date:`${year}-12-31`,p_status:null});
       document.getElementById("content").innerHTML=`<div class="card"><div class="actions" style="justify-content:space-between;align-items:flex-start"><div><h2>Change of Duty</h2><h1>Surgical Ward 4</h1><p class="muted">Record duty swaps. Staff record their own swaps; Svetlana has final approval and full control.</p></div><div><label>Month</label><input type="month" value="${appState.selectedMonth}" onchange="setSelectedMonth(this.value)"></div></div></div>${codSection("📅 Normal Day Swap","","normal","normalCod",staffRows,monthDates,monthDates,rows)}${codSection("🇲🇹 Public Holiday Swap","holiday","public_holiday","holidayCod",staffRows,holidays,holidays,rows)}${codSection("☀️ Sunday Swap","sunday","sundayCod".replace("sundayCod","sunday"),"sundayCod",staffRows,sundays,sundays,rows)}`;
     };
 
@@ -2721,7 +2733,7 @@
 
     const oldRenderAuditAfterCounts=renderAuditVisuals;
     renderAuditVisuals=async function(){
-      if(!sw4IsFullControl()){document.getElementById("content").innerHTML=`<div class="card"><div class="info">KPI Planning is available only to Svetlana Fenech or the hidden system administrator.</div></div>`;return;}
+      if(!sw4Can("page_kpi")){document.getElementById("content").innerHTML=`<div class="card"><div class="info">KPI Planning is available only to Svetlana Fenech or the hidden system administrator.</div></div>`;return;}
       const view=appState.kpiPlanningView||"monthly";const bundle=await loadKpiPlanningBundle();const c=kpiCounts(bundle);let body="";
       if(view==="monthly")body=`<div class="stat-grid">${statCard(c.leave,"Leave")}${statCard(c.sick,"Sick Leave")}${statCard(c.til,"TIL In / Out")}${statCard(c.coverNeeded,"Nurses to cover")}</div><div class="grid grid-2"><div class="card"><h3>Top days needing cover</h3><p class="muted">This helps Svetlana see which days may need replacement staff or overtime planning.</p>${renderTopDaysTable(bundle)}</div><div class="card"><h3>Action summary</h3><table class="kpi-small-table kpi-summary-table"><tbody><tr><td>Total cover needed this month</td><td><strong class="sw4-cover-needed">${c.coverNeeded}</strong></td></tr><tr><td>Highest cover needed on one day</td><td><strong class="sw4-cover-needed">${c.coverPeak}</strong></td></tr><tr><td>Pending leave / TIL / overtime requests</td><td><strong>${c.pending}</strong></td></tr><tr><td>Pending overtime invites</td><td><strong>${c.invitesPending}</strong></td></tr><tr><td>Pending Change of Duty records</td><td><strong>${c.codPending}</strong></td></tr></tbody></table></div></div><div class="card"><h3>Monthly totals by category</h3>${renderKpiTypeSummary(bundle)}</div>`;
       else if(view==="totals")body=`<div class="grid grid-2"><div class="card"><h3>Monthly totals by category</h3><p class="muted">Approved and pending requests for the selected month.</p>${renderKpiTypeSummary(bundle)}</div><div class="card"><h3>Staff summary for the month</h3><p class="muted">Useful to see who has the highest leave, sick leave, TIL or overtime activity this month.</p>${renderKpiStaffSummary(bundle)}</div></div>`;
@@ -2967,15 +2979,15 @@
     const monthDates=monthDateOptions();
     const sundays=sundayOptionsForYear(year);
     const holidays=await holidayOptionsForYear(year);
-    const staffRows=sw4IsFullControl()?await loadSw4StaffOptions():[];
-    const rows=sw4IsFullControl()?await sw4RpcOrEmpty('list_sw4_change_of_duty',{p_start_date:`${year}-01-01`,p_end_date:`${year}-12-31`,p_status:null}):await sw4RpcOrEmpty('list_my_sw4_change_of_duty',{p_start_date:`${year}-01-01`,p_end_date:`${year}-12-31`,p_status:null});
+    const staffRows=sw4Can("cod_for_others")?await loadSw4StaffOptions():[];
+    const rows=sw4Can("cod_for_others")?await sw4RpcOrEmpty('list_sw4_change_of_duty',{p_start_date:`${year}-01-01`,p_end_date:`${year}-12-31`,p_status:null}):await sw4RpcOrEmpty('list_my_sw4_change_of_duty',{p_start_date:`${year}-01-01`,p_end_date:`${year}-12-31`,p_status:null});
     document.getElementById('content').innerHTML=`<div class="card"><div class="actions" style="justify-content:space-between;align-items:flex-start"><div><h2>Change of Duty</h2><h1>Surgical Ward 4</h1><p class="muted">Change of Duty entries must be approved by system administrators before they are applied to the roster.</p></div><div><label>Month</label><input type="month" value="${appState.selectedMonth}" onchange="setSelectedMonth(this.value)"></div></div></div>${codSection('📅 Normal Day Swap','','normal','normalCod',staffRows,monthDates,monthDates,rows)}${codSection('🇲🇹 Public Holiday Swap','holiday','public_holiday','holidayCod',staffRows,holidays,holidays,rows)}${codSection('☀️ Sunday Swap','sunday','sunday','sundayCod',staffRows,sundays,sundays,rows)}`;
     sw4ApplyHeaderBranding();
   };
 
   createCod = async function(type,prefix){
     clearMessage();
-    const staffId=sw4IsFullControl()?document.getElementById(`${prefix}Staff`)?.value:(profileStaffId ? profileStaffId() : (appState.profile?.staff_id||appState.profile?.id||null));
+    const staffId=sw4Can("cod_for_others")?document.getElementById(`${prefix}Staff`)?.value:(profileStaffId ? profileStaffId() : (appState.profile?.staff_id||appState.profile?.id||null));
     const off=document.getElementById(`${prefix}Off`)?.value;
     const worked=document.getElementById(`${prefix}Worked`)?.value;
     const notes=document.getElementById(`${prefix}Notes`)?.value?.trim()||null;
@@ -4898,6 +4910,7 @@ html body #sw4Helper.sw4h-dragging button.sw4h-mascot{cursor:grabbing!important;
     staffManagement:{name:"My Ward Staff", short:"Add, edit or remove staff on the ward list."},
     auditVisuals:{name:"KPI Planning", short:"Planning dashboard: monthly totals, days needing cover, overtime planning and pending actions."},
     auditHistory:{name:"Audit History", short:"A log of every change, so you can see who changed what and when."},
+    sw4Access:{name:"Access & Permissions", short:"Choose what each staff member can open and do. Only Svetlana and Jason see this page."},
     myAccount:{name:"My Account", short:"Change your password."}
   };
   function tabInfo(key, label){ return TAB_INFO[key] || {name:label || key, short:"Opens the " + (label || key) + " page."}; }
@@ -4925,6 +4938,7 @@ html body #sw4Helper.sw4h-dragging button.sw4h-mascot{cursor:grabbing!important;
       case "staffManagement": L = ["<b>Add staff member</b>: fill in the name, email, start date, role and shift pattern.", "Use <b>Edit</b> to change someone's details, or <b>Delete</b> to remove someone who has left."]; break;
       case "auditVisuals": L = ["Switch view with the buttons at the top: monthly overview, totals, daily summary, overtime planning and pending actions.", "<b>Top days needing cover</b> shows the days with the fewest staff."]; break;
       case "auditHistory": L = ["Choose the ward and month to see every change made, by whom and when."]; break;
+      case "sw4Access": L = ["Pick a staff member from the list.", "Switch each page or action <b>on</b> to give access, or <b>off</b> to remove it. Changes save straight away.", "<b>Given</b> and <b>Removed</b> labels show what is different from their normal access; <b>Reset</b> puts it back.", "The table at the bottom lists everyone whose access has been changed."]; break;
       case "myAccount": L = ["Type your new password in both boxes, exactly the same, then press <b>Update password</b>."]; break;
       default: L = ["Hover over any button, tab or roster cell and I'll explain what it does."];
     }
@@ -5221,6 +5235,7 @@ html body #sw4Nav #tabs button.tab.active:before{opacity:1;background:var(--sw4-
 #sw4Nav #tabs button.tab[onclick*="staffManagement"]{order:21;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6'/%3E%3C/svg%3E")}
 #sw4Nav #tabs button.tab[onclick*="auditVisuals"]{order:22;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18'/%3E%3Cpath d='M7 15l4-4 3 3 6-6'/%3E%3C/svg%3E")}
 #sw4Nav #tabs button.tab[onclick*="auditHistory"]{order:23;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5M12 7v5l3 2'/%3E%3C/svg%3E")}
+#sw4Nav #tabs button.tab[onclick*="sw4Access"]{order:24;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E")}
 #sw4Nav #tabs button.tab[onclick*="myRecords"]{order:31;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6M8 13h8M8 17h5'/%3E%3C/svg%3E")}
 #sw4Nav #tabs button.tab[onclick*="myAccount"]{order:32;--sw4-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21v-1a7 7 0 0 1 14 0v1'/%3E%3C/svg%3E")}
 #sw4Nav #tabs button.tab{order:41}
@@ -5258,7 +5273,7 @@ html.sw4-nav-collapsed body #sw4Nav #tabs button.tab>*{display:none!important}
   if (window.__sw4Sidebar) return; window.__sw4Sidebar = true;
   var LS = "sw4.nav.collapsed";
   try { if (localStorage.getItem(LS) === "1") document.documentElement.classList.add("sw4-nav-collapsed"); } catch(e){}
-  var GROUPS = {monthlyRoster:"roster", dailyAttendance:"roster", leaveTil:"requests", changeDuty:"requests", staffManagement:"manage", auditVisuals:"manage", auditHistory:"manage", myRecords:"me", myAccount:"me"};
+  var GROUPS = {monthlyRoster:"roster", dailyAttendance:"roster", leaveTil:"requests", changeDuty:"requests", staffManagement:"manage", auditVisuals:"manage", auditHistory:"manage", sw4Access:"manage", myRecords:"me", myAccount:"me"};
   var LABELS = {roster:"Roster", requests:"Requests", manage:"Ward management", me:"My account", more:"More"};
   var obs = null;
   function keyOf(btn){ var m = String(btn.getAttribute("onclick") || "").match(/renderTab\(['"]([^'"]+)/); return m ? m[1] : ""; }
@@ -5377,6 +5392,293 @@ html.sw4-nav-collapsed body #sw4TextSize button.sw4-ts-val{font-size:10px!import
   function start(){ if (!build()){ var n = 0, t = setInterval(function(){ if (build() || ++n > 60) clearInterval(t); }, 250); } }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   window.sw4TextSize = {bigger:function(){ step(1); }, smaller:function(){ step(-1); }, reset:function(){ set(100); }, value:get};
+})();
+</script>
+<!-- SW4 Access & Permissions: Svetlana/Jason choose, per staff member, which pages they can open and what they can do. Stored in Supabase (see supabase/sw4_staff_access.sql). -->
+<style id="sw4-access-style">
+.sw4-acc-intro p{margin:4px 0 0}
+.sw4-acc-setup{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px;line-height:1.45}
+.sw4-acc-setup code{background:#ffedd5;padding:1px 5px;border-radius:5px}
+.sw4-acc-pick{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.sw4-acc-pick>div{flex:1 1 320px;max-width:520px}
+.sw4-acc-pick label{display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:4px}
+.sw4-acc-pick select{width:100%;min-height:44px;font-size:15px}
+.sw4-acc-who{display:flex;align-items:center;gap:12px;margin:16px 0 6px}
+.sw4-acc-avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--sw4-nav-accent,#1f9aa0);flex:0 0 auto}
+.sw4-acc-who h3{margin:0;font-size:18px}
+.sw4-acc-who .muted{font-size:13px}
+.sw4-acc-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:10px}
+.sw4-acc-group{border:1px solid #e2e8f0;border-radius:14px;padding:6px 0;background:#fff}
+.sw4-acc-group h4{margin:8px 16px 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#64748b}
+.sw4-acc-row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #f1f5f9}
+.sw4-acc-row:first-of-type{border-top:0}
+.sw4-acc-row .sw4-acc-txt{flex:1 1 auto;min-width:0}
+.sw4-acc-row .sw4-acc-name{font-weight:700;font-size:14.5px;color:#0f172a;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.sw4-acc-row .sw4-acc-desc{font-size:12.5px;color:#64748b;margin-top:2px}
+.sw4-acc-badge{font-size:10.5px;font-weight:800;letter-spacing:.03em;padding:2px 7px;border-radius:999px;background:#eef2ff;color:#3730a3}
+.sw4-acc-badge.on{background:#dcfce7;color:#166534}
+.sw4-acc-badge.off{background:#fee2e2;color:#991b1b}
+html body #content button.sw4-acc-reset{all:unset!important;cursor:pointer!important;font-size:12px!important;font-weight:600!important;color:#2563eb!important;text-decoration:underline!important;background:none!important;box-shadow:none!important;padding:0!important;margin-left:4px!important}
+.sw4-acc-status{font-size:12px;color:#64748b;min-width:52px;text-align:right}
+.sw4-acc-status.ok{color:#15803d}
+.sw4-acc-status.err{color:#b91c1c}
+/* switch */
+.sw4-switch{position:relative;display:inline-block;width:46px;height:26px;flex:0 0 auto}
+.sw4-switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.sw4-switch span{position:absolute;inset:0;background:#cbd5e1;border-radius:999px;transition:background .15s}
+.sw4-switch span:before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.sw4-switch input:checked+span{background:var(--sw4-nav-accent,#1f9aa0)}
+.sw4-switch input:checked+span:before{transform:translateX(20px)}
+.sw4-switch input:focus-visible+span{outline:3px solid #93c5fd;outline-offset:2px}
+.sw4-switch input:disabled{cursor:default}
+.sw4-switch input:disabled+span{opacity:.55}
+.sw4-acc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.sw4-acc-note{font-size:12.5px;color:#64748b;margin-top:12px}
+.sw4-acc-owner{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:14px;margin-top:10px;font-size:14px}
+.sw4-acc-table{width:100%;border-collapse:collapse;font-size:14px}
+.sw4-acc-table th{text-align:left;font-size:12px;color:#64748b;font-weight:700;padding:8px;border-bottom:1px solid #e2e8f0}
+.sw4-acc-table td{padding:8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+.sw4-acc-chips{display:flex;flex-wrap:wrap;gap:4px}
+@media (max-width:700px){.sw4-acc-groups{grid-template-columns:1fr}.sw4-acc-row{padding:10px 12px}}
+</style>
+<script id="sw4-access-script">
+(function(){
+  if (window.__sw4AccessUi) return; window.__sw4AccessUi = true;
+  if (typeof getTabs !== "function" || typeof renderTab !== "function" || typeof sw4Can !== "function") return;
+
+  var WARD = "SW4";
+  var PERMS = [
+    {key:"page_daily",       group:"pages",   name:"Daily Attendance",            desc:"See the day-by-day attendance list."},
+    {key:"page_leave",       group:"pages",   name:"Leave, TIL & OT",             desc:"See their requests and overtime invitations."},
+    {key:"page_cod",         group:"pages",   name:"Change of Duty",              desc:"Open the Change of Duty page."},
+    {key:"page_records",     group:"pages",   name:"My Record History",           desc:"See their own record history."},
+    {key:"page_ward_staff",  group:"pages",   name:"My Ward Staff",               desc:"Open the ward staff list."},
+    {key:"page_kpi",         group:"pages",   name:"KPI Planning",                desc:"Open the planning dashboard."},
+    {key:"page_audit",       group:"pages",   name:"Audit History",               desc:"See the log of every change."},
+    {key:"edit_roster",      group:"actions", name:"Change anyone's shifts",      desc:"Click any cell on the Monthly Roster to change a shift."},
+    {key:"approve_requests", group:"actions", name:"Approve requests",            desc:"Approve or reject leave, TIL and overtime requests."},
+    {key:"manage_staff",     group:"actions", name:"Add, edit and remove staff",  desc:"Manage the ward staff list. Also opens My Ward Staff."},
+    {key:"cod_for_others",   group:"actions", name:"Change of Duty for others",   desc:"Record a Change of Duty for any staff member."}
+  ];
+  var PERM_BY_KEY = {}; PERMS.forEach(function(p){ PERM_BY_KEY[p.key] = p; });
+  var NEEDS = {manage_staff:"page_ward_staff"};               /* giving the first also gives the second */
+  var TAB_PERM = {dailyAttendance:"page_daily", leaveTil:"page_leave", changeDuty:"page_cod", myRecords:"page_records", staffManagement:"page_ward_staff", auditVisuals:"page_kpi", auditHistory:"page_audit"};
+  var EXTRA_TABS = [["staffManagement","My Ward Staff"],["auditVisuals","KPI Planning"],["auditHistory","Audit History"]];
+
+  function esc(v){ return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]; }); }
+  function defaults(){ try { return SW4_ACCESS_DEFAULTS; } catch(e){ return {}; } }
+  function isOwnerEmail(email, name){
+    email = String(email || "").trim().toLowerCase(); name = String(name || "").trim().toLowerCase();
+    return email === "svetlana.fenech@gov.mt" || email === "jason.fenech@gov.mt" || name === "svetlana fenech";
+  }
+  function isMissingFn(err){ var m = String((err && (err.message || err.details || err.hint)) || "") + " " + String(err && err.code || ""); return /PGRST202|42883|could not find the function|does not exist|schema cache/i.test(m); }
+
+  /* ---------- load my own access when someone signs in ---------- */
+  var loading = null;
+  function loadMyAccess(force){
+    var prof = (typeof appState !== "undefined" && appState.profile) || null;
+    var email = prof ? String(prof.email || "").toLowerCase() : null;
+    if (!email){ SW4_ACCESS.email = null; SW4_ACCESS.grants = {}; SW4_ACCESS.loaded = false; return Promise.resolve(); }
+    if (loading && !force) return loading;
+    if (!force && SW4_ACCESS.loaded && SW4_ACCESS.email === email) return Promise.resolve();
+    loading = (async function(){
+      var grants = {}, error = null;
+      try {
+        var res = await sb.rpc("sw4_get_my_access", {p_ward_code: WARD});
+        if (res.error) error = res.error; else (res.data || []).forEach(function(r){ if (PERM_BY_KEY[r.permission]) grants[r.permission] = r.granted === true; });
+      } catch(e){ error = e; }
+      SW4_ACCESS.email = email; SW4_ACCESS.grants = grants; SW4_ACCESS.loaded = true;
+      SW4_ACCESS.error = error ? (isMissingFn(error) ? "missing" : String(error.message || error)) : null;
+      loading = null;
+    })();
+    return loading;
+  }
+
+  /* ---------- tabs: decided by role (owners) or by access ---------- */
+  var baseGetTabs = getTabs;
+  function sw4Tabs(){
+    var tabs = baseGetTabs().slice();
+    if (sw4IsFullControl()){
+      if (!tabs.some(function(t){ return t[0] === "sw4Access"; })){
+        var i = tabs.findIndex(function(t){ return t[0] === "myAccount"; });
+        tabs.splice(i < 0 ? tabs.length : i, 0, ["sw4Access","Access & Permissions"]);
+      }
+    } else {
+      tabs = tabs.filter(function(t){ return !TAB_PERM[t[0]] || sw4Can(TAB_PERM[t[0]]); });
+      var add = EXTRA_TABS.filter(function(t){ return sw4Can(TAB_PERM[t[0]]) && !tabs.some(function(x){ return x[0] === t[0]; }); });
+      var j = tabs.findIndex(function(t){ return t[0] === "myAccount"; });
+      Array.prototype.splice.apply(tabs, [j < 0 ? tabs.length : j, 0].concat(add));
+    }
+    return tabs.filter(function(t){ return !/chart/i.test(String(t[0])) && !/chart/i.test(String(t[1])); });
+  }
+  getTabs = sw4Tabs;
+  /* Same markup as before; written directly so getTabs is no longer re-wrapped on every click. */
+  buildTabs = function(){
+    var el = document.getElementById("tabs"); if (!el) return;
+    el.innerHTML = sw4Tabs().map(function(t){
+      return '<button type="button" class="tab ' + (appState.activeTab === t[0] ? "active" : "") + '" onclick="renderTab(\'' + esc(t[0]) + '\')"><span>' + esc(t[1]) + '</span></button>';
+    }).join("");
+  };
+
+  var baseRenderTab = renderTab;
+  renderTab = async function(tabKey){
+    await loadMyAccess(false);
+    if (tabKey === "sw4Access"){
+      if (!sw4IsFullControl()) tabKey = "monthlyRoster";
+      else {
+        appState.activeTab = "sw4Access"; buildTabs(); if (typeof clearMessage === "function") clearMessage();
+        document.getElementById("content").innerHTML = '<div class="card"><p class="muted">Loading…</p></div>';
+        try { await renderAccessPage(); } catch(e){ if (typeof showError === "function") showError(e.message || String(e)); }
+        return;
+      }
+    }
+    if (TAB_PERM[tabKey] && !sw4Tabs().some(function(t){ return t[0] === tabKey; })) tabKey = "monthlyRoster";
+    return baseRenderTab(tabKey);
+  };
+
+  /* ---------- the Access & Permissions page (Svetlana / Jason only) ---------- */
+  var page = {staff:[], wardRows:{}, selected:"", setupMissing:false};
+
+  function effective(email, key){
+    var rows = page.wardRows[email] || {};
+    if (Object.prototype.hasOwnProperty.call(rows, key)) return rows[key];
+    return defaults()[key] === true;
+  }
+  function staffEmail(s){ return String(s.email || s.staff_email || "").trim().toLowerCase(); }
+  function staffKey(s){ return staffEmail(s) || ("id:" + (s.staff_id || s.id || s.full_name)); }
+  function staffName(s){ return (typeof cleanStaffName === "function" ? cleanStaffName(s.full_name) : s.full_name) || "Unnamed"; }
+  function initials(n){ return String(n).split(/\s+/).filter(Boolean).slice(0, 2).map(function(w){ return w[0]; }).join("").toUpperCase(); }
+
+  async function loadWard(){
+    page.wardRows = {}; page.setupMissing = false;
+    var res = await sb.rpc("sw4_get_ward_access", {p_ward_code: WARD});
+    if (res.error){ if (isMissingFn(res.error)){ page.setupMissing = true; return; } throw res.error; }
+    (res.data || []).forEach(function(r){ var e = String(r.staff_email || "").toLowerCase(); (page.wardRows[e] = page.wardRows[e] || {})[r.permission] = r.granted === true; });
+  }
+
+  async function renderAccessPage(){
+    var staff = [];
+    try { staff = await loadSw4StaffOptions(); } catch(e){ staff = appState.staffRows || []; }
+    page.staff = (staff || []).filter(function(s){ return s.is_active !== false; });
+    await loadWard();
+    if (!page.selected || !page.staff.some(function(s){ return staffKey(s) === page.selected; })){
+      var first = page.staff.find(function(s){ return !isOwnerEmail(staffEmail(s), s.full_name); });
+      page.selected = first ? staffKey(first) : "";
+    }
+    var byRole = {};
+    page.staff.forEach(function(s){ var r = typeof labelRole === "function" ? labelRole(s.role) : s.role; (byRole[r] = byRole[r] || []).push(s); });
+    var opts = Object.keys(byRole).map(function(r){
+      return '<optgroup label="' + esc(r) + '">' + byRole[r].map(function(s){
+        var k = staffKey(s), e = staffEmail(s);
+        return '<option value="' + esc(k) + '"' + (k === page.selected ? " selected" : "") + '>' + esc(staffName(s)) + (e ? "" : " (no email)") + (isOwnerEmail(e, s.full_name) ? " · full access" : "") + '</option>';
+      }).join("") + '</optgroup>';
+    }).join("");
+
+    var html = '<div class="card sw4-acc-intro"><h2>Access &amp; Permissions</h2>'+
+      '<p class="muted">Choose a staff member, then switch on or off what they can open and do. Each change saves straight away. Svetlana and Jason always have full access.</p>'+
+      (page.setupMissing ? '<div class="sw4-acc-setup"><b>One-time setup needed.</b> The database does not have the access settings yet, so changes cannot be saved. Ask whoever manages Supabase to run <code>supabase/sw4_staff_access.sql</code> in the Supabase SQL Editor, then press Refresh.</div>' : '')+
+      '</div>'+
+      '<div class="card"><div class="sw4-acc-pick"><div><label for="sw4AccStaff">Staff member</label><select id="sw4AccStaff">' + opts + '</select></div></div><div id="sw4AccPanel"></div></div>'+
+      '<div class="card"><h3>Staff with changed access</h3><p class="muted">Everyone not listed here has the normal access for their role.</p><div id="sw4AccSummary"></div></div>';
+    document.getElementById("content").innerHTML = html;
+    document.getElementById("sw4AccStaff").addEventListener("change", function(){ page.selected = this.value; renderPanel(); });
+    renderPanel(); renderSummary();
+  }
+
+  function selectedStaff(){ return page.staff.find(function(s){ return staffKey(s) === page.selected; }) || null; }
+
+  function renderPanel(){
+    var box = document.getElementById("sw4AccPanel"); if (!box) return;
+    var s = selectedStaff();
+    if (!s){ box.innerHTML = '<p class="muted" style="margin-top:12px">No staff found for this ward.</p>'; return; }
+    var e = staffEmail(s), name = staffName(s), role = typeof labelRole === "function" ? labelRole(s.role) : s.role;
+    var head = '<div class="sw4-acc-who"><div class="sw4-acc-avatar">' + esc(initials(name)) + '</div><div><h3>' + esc(name) + '</h3><div class="muted">' + esc(role) + (e ? " · " + esc(e) : "") + '</div></div></div>';
+    if (isOwnerEmail(e, s.full_name)){ box.innerHTML = head + '<div class="sw4-acc-owner">' + esc(name) + ' has <b>full access</b> to everything, including this page. This cannot be changed here.</div>'; return; }
+    if (!e){ box.innerHTML = head + '<div class="sw4-acc-owner">This person has no email address saved, so their access cannot be set. Add their email in <b>My Ward Staff</b> first.</div>'; return; }
+    var disabled = page.setupMissing ? " disabled" : "";
+    function rows(group){
+      return PERMS.filter(function(p){ return p.group === group; }).map(function(p){
+        var on = effective(e, p.key), def = defaults()[p.key] === true;
+        var changed = Object.prototype.hasOwnProperty.call(page.wardRows[e] || {}, p.key) && on !== def;
+        return '<div class="sw4-acc-row" data-perm="' + p.key + '">'+
+          '<label class="sw4-switch"><input type="checkbox" role="switch" aria-label="' + esc(p.name) + '"' + (on ? " checked" : "") + disabled + '><span></span></label>'+
+          '<div class="sw4-acc-txt"><div class="sw4-acc-name">' + esc(p.name) + (changed ? ' <span class="sw4-acc-badge ' + (on ? "on" : "off") + '">' + (on ? "Given" : "Removed") + '</span>' : '') + '</div>'+
+          '<div class="sw4-acc-desc">' + esc(p.desc) + ' <span style="white-space:nowrap">Normally ' + (def ? "on" : "off") + '.</span>' + (changed ? ' <button type="button" class="sw4-acc-reset">Reset</button>' : '') + '</div></div>'+
+          '<div class="sw4-acc-status" aria-live="polite"></div></div>';
+      }).join("");
+    }
+    box.innerHTML = head +
+      '<div class="sw4-acc-groups"><div class="sw4-acc-group"><h4>Pages they can open</h4>' + rows("pages") + '</div>'+
+      '<div class="sw4-acc-group"><h4>Things they can do</h4>' + rows("actions") + '</div></div>'+
+      '<div class="sw4-acc-actions"><button type="button" class="secondary" id="sw4AccResetAll"' + disabled + '>Reset ' + esc(name.split(" ")[0]) + ' to normal access</button></div>'+
+      '<p class="sw4-acc-note">The person sees the change the next time they open the app or press Refresh.</p>';
+    [].forEach.call(box.querySelectorAll(".sw4-acc-row"), function(row){
+      var key = row.getAttribute("data-perm"), input = row.querySelector("input"), reset = row.querySelector(".sw4-acc-reset");
+      input.addEventListener("change", function(){ save(e, key, input.checked, row); });
+      if (reset) reset.addEventListener("click", function(){ save(e, key, null, row); });
+    });
+    var all = document.getElementById("sw4AccResetAll");
+    if (all) all.addEventListener("click", async function(){
+      var keys = Object.keys(page.wardRows[e] || {}); if (!keys.length){ if (typeof showSuccess === "function") showSuccess(name + " already has normal access."); return; }
+      if (!confirm("Put " + name + " back to the normal access for their role?")) return;
+      for (var i = 0; i < keys.length; i++){ var ok = await save(e, keys[i], null, null, true); if (!ok) return; }
+      renderPanel(); renderSummary(); if (typeof showSuccess === "function") showSuccess(name + " is back to normal access.");
+    });
+  }
+
+  async function save(email, key, granted, row, quiet){
+    var status = row && row.querySelector(".sw4-acc-status");
+    if (status){ status.className = "sw4-acc-status"; status.textContent = "Saving…"; }
+    var def = defaults()[key] === true;
+    var send = (granted === null || granted === def) ? null : granted;   /* back to normal = remove the override */
+    var res = await sb.rpc("sw4_set_staff_access", {p_staff_email: email, p_permission: key, p_granted: send, p_ward_code: WARD});
+    if (res.error){
+      if (status){ status.className = "sw4-acc-status err"; status.textContent = "Not saved"; }
+      if (row){ var inp = row.querySelector("input"); if (inp) inp.checked = effective(email, key); }
+      if (typeof showError === "function") showError(isMissingFn(res.error) ? "Access settings are not set up in the database yet. Run supabase/sw4_staff_access.sql in Supabase first." : (res.error.message || "Could not save access."));
+      return false;
+    }
+    var rows = page.wardRows[email] = page.wardRows[email] || {};
+    if (send === null) delete rows[key]; else rows[key] = send;
+    if (send === true && NEEDS[key] && !effective(email, NEEDS[key])) await save(email, NEEDS[key], true, null, true);
+    if (!quiet){ renderPanel(); renderSummary(); var again = document.querySelector('#sw4AccPanel .sw4-acc-row[data-perm="' + key + '"] .sw4-acc-status'); if (again){ again.className = "sw4-acc-status ok"; again.textContent = "Saved ✓"; setTimeout(function(){ if (again.isConnected) again.textContent = ""; }, 2500); } }
+    return true;
+  }
+
+  function renderSummary(){
+    var box = document.getElementById("sw4AccSummary"); if (!box) return;
+    var list = page.staff.filter(function(s){ var r = page.wardRows[staffEmail(s)]; return r && Object.keys(r).length; });
+    if (!list.length){ box.innerHTML = '<p class="muted">Nobody has changed access yet.</p>'; return; }
+    box.innerHTML = '<table class="sw4-acc-table"><thead><tr><th>Staff member</th><th>Given</th><th>Removed</th><th></th></tr></thead><tbody>' + list.map(function(s){
+      var r = page.wardRows[staffEmail(s)], given = [], removed = [];
+      Object.keys(r).forEach(function(k){ if (!PERM_BY_KEY[k]) return; (r[k] ? given : removed).push(PERM_BY_KEY[k].name); });
+      return '<tr><td><b>' + esc(staffName(s)) + '</b></td><td><div class="sw4-acc-chips">' + (given.map(function(n){ return '<span class="sw4-acc-badge on">' + esc(n) + '</span>'; }).join("") || '<span class="muted">—</span>') + '</div></td>'+
+        '<td><div class="sw4-acc-chips">' + (removed.map(function(n){ return '<span class="sw4-acc-badge off">' + esc(n) + '</span>'; }).join("") || '<span class="muted">—</span>') + '</div></td>'+
+        '<td><button type="button" class="secondary" data-edit="' + esc(staffKey(s)) + '">Edit</button></td></tr>';
+    }).join("") + '</tbody></table>';
+    [].forEach.call(box.querySelectorAll("[data-edit]"), function(b){ b.addEventListener("click", function(){
+      page.selected = b.getAttribute("data-edit"); var sel = document.getElementById("sw4AccStaff"); if (sel) sel.value = page.selected; renderPanel();
+      var p = document.getElementById("sw4AccPanel"); if (p && p.scrollIntoView) p.scrollIntoView({behavior:"smooth", block:"start"});
+    }); });
+  }
+
+  /* load access as soon as someone is signed in (and again if a different person signs in) */
+  function afterLoad(){
+    buildTabs();
+    var cur = appState.activeTab;
+    if (cur === "sw4Access" ? !sw4IsFullControl() : (TAB_PERM[cur] && !sw4Tabs().some(function(t){ return t[0] === cur; }))) renderTab("monthlyRoster");
+  }
+  setInterval(function(){
+    var prof = typeof appState !== "undefined" && appState.profile, email = prof ? String(prof.email || "").toLowerCase() : null;
+    if (email && email !== SW4_ACCESS.email && !loading) loadMyAccess(true).then(afterLoad);
+    if (!email && SW4_ACCESS.email){ SW4_ACCESS.email = null; SW4_ACCESS.grants = {}; SW4_ACCESS.loaded = false; }
+  }, 400);
+
+  /* reload my access when Refresh is pressed */
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("button");
+    if (b && /^refresh$/i.test((b.textContent || "").trim()) && b.closest(".app-top-actions")) loadMyAccess(true).then(afterLoad);
+  }, true);
 })();
 </script>
 </body>
